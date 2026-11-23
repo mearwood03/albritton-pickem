@@ -1,0 +1,72 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // The commissioner. Keep the same as "commissioner" in config.js (lowercase).
+    // email_verified means they clicked the link Firebase emailed them, so nobody
+    // else can make an account with that address and get these powers.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'PASTE_COMMISSIONER_EMAIL'
+        && request.auth.token.email_verified == true;
+    }
+
+    // Standings names. Anyone can read; each player sets only their own.
+    match /players/{uid} {
+      allow read: if true;
+      allow create, update: if (request.auth != null && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['name', 'updatedAt'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 30)
+        || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Commissioner's marks per player, id "<season>_<uid>":
+    //   confirmed = payment seen, removed = taken out of the pool,
+    //   fixPicks / fixTb = picks the commissioner entered or changed.
+    match /status/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // One pick sheet per player for the whole bowl season, id "<season>_<uid>".
+    //   g_<gameId> = team picked,       at_<gameId> = server time it was picked
+    //   tb         = tiebreaker,        at_tb       = server time it was set
+    //   paid       = "I've paid" box,   at_paid     = server time it was ticked
+    // Every save changes exactly one thing, named in "last", and must stamp it
+    // with the server's clock. The site ignores any pick stamped after that game's
+    // kickoff, so a late change can't count. Removed players can't save.
+    match /picks/{id} {
+      allow read: if true;
+      allow create, update: if validSheet(id) && !removed(id);
+      allow delete: if isAdmin();
+    }
+
+    function removed(id) {
+      let st = /databases/$(database)/documents/status/$(id);
+      return exists(st) && get(st).data.get('removed', false) == true;
+    }
+
+    function validSheet(id) {
+      let d = request.resource.data;
+      let k = d.last;
+      let changed = k == 'tb' ? ['last', 'tb', 'at_tb']
+        : k == 'paid' ? ['last', 'paid', 'at_paid']
+        : ['last', 'g_' + k, 'at_' + k];
+      return request.auth != null
+        && d.uid == request.auth.uid
+        && d.season is int
+        && id == string(d.season) + '_' + request.auth.uid
+        && k is string && k.size() > 0 && k.size() <= 20
+        && d['at_' + k] == request.time
+        && (k == 'tb' ? d.tb is int && d.tb >= 0 && d.tb <= 200
+            : k == 'paid' ? d.paid is bool
+            : d['g_' + k] is string && d['g_' + k].size() > 0 && d['g_' + k].size() <= 6)
+        && (resource == null
+              ? d.keys().hasOnly(['uid', 'season'].concat(changed))
+              : d.diff(resource.data).affectedKeys().hasOnly(changed));
+    }
+  }
+}

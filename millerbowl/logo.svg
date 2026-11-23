@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Miller Bowl Pick 'Em">
+  <defs>
+    <path id="arcTop" d="M 40 120 A 80 80 0 0 1 200 120"/>
+    <path id="arcBot" d="M 36 120 A 84 84 0 0 0 204 120"/>
+  </defs>
+  <circle cx="120" cy="120" r="116" fill="#0A2342"/>
+  <circle cx="120" cy="120" r="106" fill="none" stroke="#89CFF0" stroke-width="8"/>
+  <circle cx="120" cy="120" r="60" fill="#89CFF0"/>
+  <!-- football -->
+  <g transform="rotate(-35 120 120)">
+    <ellipse cx="120" cy="120" rx="46" ry="27" fill="#ffffff" stroke="#0A2342" stroke-width="4"/>
+    <path d="M 82 108 Q 120 96 158 108 M 82 132 Q 120 144 158 132" fill="none" stroke="#0A2342" stroke-width="3"/>
+    <line x1="98" y1="120" x2="142" y2="120" stroke="#0A2342" stroke-width="4" stroke-linecap="round"/>
+    <g stroke="#0A2342" stroke-width="3.5" stroke-linecap="round">
+      <line x1="106" y1="113" x2="106" y2="127"/><line x1="115" y1="113" x2="115" y2="127"/>
+      <line x1="124" y1="113" x2="124" y2="127"/><line x1="133" y1="113" x2="133" y2="127"/>
+    </g>
+  </g>
+  <text font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="30" fill="#ffffff" letter-spacing="3">
+    <textPath href="#arcTop" startOffset="50%" text-anchor="middle">MILLER</textPath>
+  </text>
+  <text font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="26" fill="#89CFF0" letter-spacing="2" dominant-baseline="hanging">
+    <textPath href="#arcBot" startOffset="50%" text-anchor="middle">BOWL PICK 'EM</textPath>
+  </text>
+  <g fill="#ffffff">
+    <path d="M 22 120 l 4 -9 4 9 -4 9 z"/>
+    <path d="M 210 120 l 4 -9 4 9 -4 9 z"/>
+  </g>
+</svg>
