@@ -24,7 +24,7 @@ service cloud.firestore {
     }
 
     // Commissioner's marks per player, id "<season>_<uid>":
-    //   confirmed = payment seen, removed = taken out of the pool,
+    //   removed = taken out of the pool,
     //   fixPicks / fixTb = picks the commissioner entered or changed.
     match /status/{id} {
       allow read: if true;
@@ -34,7 +34,6 @@ service cloud.firestore {
     // One pick sheet per player for the whole bowl season, id "<season>_<uid>".
     //   g_<gameId> = team picked,       at_<gameId> = server time it was picked
     //   tb         = tiebreaker,        at_tb       = server time it was set
-    //   paid       = "I've paid" box,   at_paid     = server time it was ticked
     // Every save changes exactly one thing, named in "last", and must stamp it
     // with the server's clock. The site ignores any pick stamped after that game's
     // kickoff, so a late change can't count. Removed players can't save.
@@ -53,7 +52,6 @@ service cloud.firestore {
       let d = request.resource.data;
       let k = d.last;
       let changed = k == 'tb' ? ['last', 'tb', 'at_tb']
-        : k == 'paid' ? ['last', 'paid', 'at_paid']
         : ['last', 'g_' + k, 'at_' + k];
       return request.auth != null
         && d.uid == request.auth.uid
@@ -62,7 +60,6 @@ service cloud.firestore {
         && k is string && k.size() > 0 && k.size() <= 20
         && d['at_' + k] == request.time
         && (k == 'tb' ? d.tb is int && d.tb >= 0 && d.tb <= 200
-            : k == 'paid' ? d.paid is bool
             : d['g_' + k] is string && d['g_' + k].size() > 0 && d['g_' + k].size() <= 6)
         && (resource == null
               ? d.keys().hasOnly(['uid', 'season'].concat(changed))

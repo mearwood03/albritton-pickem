@@ -20,22 +20,12 @@ const S = {
   user: null, admin: false, players: {}, status: {}, rawDocs: [], docs: [],
   games: null, // null = still loading; [] = nothing from ESPN yet
   loadFailed: false, tab: 'picks', updated: 0, busy: false,
-  draft: { picks: {}, tb: null, paid: null }, draftName: null, saving: false,
+  draft: { picks: {}, tb: null }, draftName: null, saving: false,
   adminEdit: null, // commissioner's pick editor: { uid, picks: {}, tb }
 };
 try { const t = localStorage.getItem('mbp:tab'); if (t === 'board' || t === 'rules') S.tab = t; } catch (e) {}
 
 /* ---------------- header bits ---------------- */
-const venmo = String(CFG.venmo || '').replace(/^@/, '');
-const fee = CFG.entryFee || '';
-if (venmo) {
-  $('venmoTag').textContent = '@' + venmo;
-  $('venmoLink').href = 'https://venmo.com/u/' + encodeURIComponent(venmo);
-  $('venmoLink').hidden = false;
-}
-$('fee').textContent = fee;
-$('paybar').hidden = !venmo && !fee && !(Number(CFG.potPerEntry) > 0);
-const feeAmt = (fee.match(/\$\s?\d+(\.\d\d)?/) || [''])[0];
 
 document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
 function setTab(t) {
@@ -76,7 +66,7 @@ if (fbOn) {
     S.rawDocs = snap.docs.map((d) => parseSheet(d.data({ serverTimestamps: 'estimate' })));
     mergeDocs(); render();
   }, (e) => console.warn('picks', e));
-  // Commissioner's marks per player: confirmed (paid), removed, fixPicks / fixTb (his edits).
+  // Commissioner's marks per player: removed, fixPicks / fixTb (their edits).
   db.collection('status').where('season', '==', SEASON).onSnapshot((snap) => {
     S.status = {};
     snap.forEach((d) => { S.status[d.id] = d.data(); });
@@ -94,7 +84,7 @@ function mergeDocs() {
     if (!Object.keys(fixes).length && typeof st.fixTb !== 'number') return;
     const uid = id.slice(id.indexOf('_') + 1);
     let d = byUid[uid];
-    if (!d) { d = { uid, season: SEASON, picks: {}, tb: null, tbAt: 0, paid: false }; out.push(d); byUid[uid] = d; }
+    if (!d) { d = { uid, season: SEASON, picks: {}, tb: null, tbAt: 0 }; out.push(d); byUid[uid] = d; }
     Object.keys(fixes).forEach((gid) => { if (fixes[gid]) d.picks[gid] = { team: fixes[gid], at: -Infinity, fixed: true }; });
     if (typeof st.fixTb === 'number') { d.tb = st.fixTb; d.tbAt = -Infinity; d.tbFixed = true; }
   });
@@ -106,7 +96,7 @@ function parseSheet(d) {
   Object.keys(d).forEach((k) => {
     if (k.startsWith('g_')) { const id = k.slice(2); picks[id] = { team: d[k], at: tsMs(d['at_' + id]) }; }
   });
-  return { uid: d.uid, season: d.season, picks, tb: typeof d.tb === 'number' ? d.tb : null, tbAt: tsMs(d.at_tb), paid: d.paid === true, out: d.paid === false };
+  return { uid: d.uid, season: d.season, picks, tb: typeof d.tb === 'number' ? d.tb : null, tbAt: tsMs(d.at_tb) };
 }
 const tsMs = (t) => (t && t.toMillis ? t.toMillis() : t ? Number(t) : Date.now());
 const docId = (uid) => SEASON + '_' + uid;
@@ -150,7 +140,7 @@ async function playerLogin(name, phone) {
 async function logout() {
   if (changeCount() && !confirm('You have picks that aren’t saved. Leave without saving?')) return;
   await auth.signOut(); S.user = null; S.admin = false;
-  S.draft = { picks: {}, tb: null, paid: null }; S.draftName = null; render();
+  S.draft = { picks: {}, tb: null }; S.draftName = null; render();
 }
 
 /* ---------------- ESPN ---------------- */
@@ -239,14 +229,13 @@ function tbGame(games) {
 }
 const total = (g) => (g && g.home.score != null && g.away.score != null ? g.home.score + g.away.score : null);
 const firstKick = (games) => (games && games.length ? Math.min(...games.map((g) => g.kick)) : Infinity);
-const seasonStarted = () => !!(S.games && S.games.some(locked));
 
 /* ---------------- picks: edit freely, then one Save ---------------- */
 const savedName = () => (S.user && S.players[S.user.uid] && S.players[S.user.uid].name) || '';
 function changeCount() {
   const d = S.draft;
   let n = S.draftName != null && S.draftName.trim() !== savedName() ? 1 : 0;
-  return n + Object.keys(d.picks).length + (d.tb != null ? 1 : 0) + (d.paid != null ? 1 : 0);
+  return n + Object.keys(d.picks).length + (d.tb != null ? 1 : 0);
 }
 function tapPick(g, team) {
   if (!S.user) return toast('Type your name and phone number first (at the top).');
@@ -258,16 +247,6 @@ function tapPick(g, team) {
   if (team === saved) delete S.draft.picks[g.id]; else S.draft.picks[g.id] = team;
   render();
 }
-// "Not playing": turns the paid box back off, which takes the player out of the pool.
-async function withdraw() {
-  if (!S.user || seasonStarted()) return;
-  if (!confirm('Take yourself out of the pool? You won’t be on the standings or in the pot. You can rejoin before the first bowl by checking “I’ve paid” and saving.')) return;
-  try {
-    await sheetRef().set({ uid: S.user.uid, season: SEASON, last: 'paid', paid: false, at_paid: FV.serverTimestamp() }, { merge: true });
-    S.draft = { picks: {}, tb: null, paid: null };
-    toast('You’re out of the pool.');
-  } catch (e) { console.warn(e); toast('Couldn’t do that. Try again.' + why(e)); }
-}
 async function saveAll() {
   if (!S.user || S.saving) return;
   const d = S.draft, sh = mySheet() || {};
@@ -276,8 +255,6 @@ async function saveAll() {
   const name = (S.draftName != null ? S.draftName : savedName()).trim().replace(/\s+/g, ' ').slice(0, 30);
   if (!name) return toast('Please type your name first.');
   if (isRemoved(S.user.uid)) return toast('You were removed from the pool. Contact ' + boss() + ' if that’s a mistake.');
-  const paid = d.paid != null ? d.paid : !!sh.paid;
-  if (!paid) { toast('Check the “I’ve paid” box near the top, then tap Save.'); const el = $('paidBox'); if (el) el.closest('.paidcard').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   let tb = null;
   if (d.tb != null && String(d.tb).trim() !== '') {
     tb = parseInt(d.tb, 10);
@@ -288,7 +265,6 @@ async function saveAll() {
   const writes = [];
   let picks = 0, skipped = 0;
   if (name !== savedName()) writes.push(db.collection('players').doc(S.user.uid).set({ name, updatedAt: FV.serverTimestamp() }, { merge: true }));
-  if (d.paid != null && d.paid !== !!sh.paid) writes.push(one({ last: 'paid', paid: d.paid, at_paid: FV.serverTimestamp() }));
   Object.keys(d.picks).forEach((gid) => {
     const g = games.find((x) => x.id === gid);
     if (!g || locked(g)) { skipped++; return; }
@@ -301,7 +277,7 @@ async function saveAll() {
   S.saving = true; render();
   try {
     await Promise.all(writes);
-    S.draft = { picks: {}, tb: null, paid: null };
+    S.draft = { picks: {}, tb: null };
     S.draftName = null;
     toast(writes.length ? 'Saved! ' + (picks ? picks + ' pick' + (picks > 1 ? 's' : '') : '') + (tbSaved ? (picks ? ' + ' : '') + 'tiebreaker' : '') + (!picks && !tbSaved ? 'Your info is up to date.' : '') + (skipped ? ' · ' + skipped + ' skipped (game already started)' : '') : 'Nothing new to save.');
   } catch (e) { console.warn(e); toast('Couldn’t save. Please try again.' + why(e)); }
@@ -396,9 +372,8 @@ function score() {
   const tbg = tbGame(games);
   const tbTotal = tbg && (tbg.final || isLive(tbg)) ? total(tbg) : null;
   const done = games.length > 0 && games.every((g) => g.final || g.void);
-  const withdrawn = (d) => d.out && !Object.values(d.picks).some((p) => p.fixed);
-  const rows = S.docs.filter((d) => !isRemoved(d.uid) && !withdrawn(d) && (Object.keys(d.picks).length || d.tb != null || d.paid)).map((d) => {
-    const r = { uid: d.uid, w: 0, l: 0, live: 0, pend: 0, tb: null, diff: null, paid: d.paid, rem: {} };
+  const rows = S.docs.filter((d) => !isRemoved(d.uid) && (Object.keys(d.picks).length || d.tb != null)).map((d) => {
+    const r = { uid: d.uid, w: 0, l: 0, live: 0, pend: 0, tb: null, diff: null, rem: {} };
     Object.keys(d.picks).forEach((gid) => {
       const g = byId[gid]; const p = d.picks[gid];
       if (!g || !counts(g, p)) return;
@@ -441,22 +416,13 @@ const fmtTime = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', m
 const fmtShort = (ms) => new Date(ms).toLocaleDateString([], { month: 'short', day: 'numeric' });
 const dayKey = (ms) => new Date(ms).toDateString();
 
-function renderPot() {
-  const per = Number(CFG.potPerEntry) || 0;
-  if (!per || !fbOn) { $('pot').hidden = true; return; }
-  const n = score().rows.filter((r) => r.paid || statusOf(r.uid).confirmed).length;
-  $('pot').hidden = false;
-  $('potAmt').textContent = '$' + (n * per).toLocaleString();
-  $('potSub').textContent = 'in the pot · ' + n + ' player' + (n === 1 ? '' : 's');
-}
 function render() {
   document.querySelectorAll('.tabs button').forEach((b) => { const on = b.dataset.tab === S.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
   ['picks', 'board', 'rules'].forEach((t) => { $('tab-' + t).hidden = t !== S.tab; });
   renderWho();
-  renderPot();
   const notes = [];
   if (!fbOn) notes.push('Picks aren’t switched on yet — the Firebase settings still need to go into <b>config.js</b> (see README). The bowl schedule below is live from ESPN.');
-  if (S.admin) notes.push('You’re signed in as <b>commissioner</b>. Mark who paid, edit anyone’s picks, or remove people on the Standings tab. <button class="btn sm ghost" data-act="logout">Sign out</button>');
+  if (S.admin) notes.push('You’re signed in as <b>commissioner</b>. Edit anyone’s picks, or remove people on the Standings tab. <button class="btn sm ghost" data-act="logout">Sign out</button>');
   if (S.loadFailed && S.games) notes.push('Couldn’t reach ESPN just now — showing the last scores we had. It will keep trying.');
   $('notice').innerHTML = notes.join('<br>');
   $('notice').hidden = !notes.length;
@@ -481,8 +447,6 @@ document.addEventListener('click', (e) => {
   else if (act === 'tab') setTab(a.dataset.t);
   else if (act === 'pick') { const g = (S.games || []).find((x) => x.id === a.dataset.g); if (g) tapPick(g, a.dataset.t); }
   else if (act === 'save') saveAll();
-  else if (act === 'withdraw') withdraw();
-  else if (act === 'confirm') setStatus(a.dataset.u, { confirmed: a.dataset.on === '1' });
   else if (act === 'edit') openEditor(a.dataset.u);
   else if (act === 'edclose') { S.adminEdit = null; render(); }
   else if (act === 'edadd') addPerson($('edNewName') && $('edNewName').value);
@@ -502,10 +466,6 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('change', (e) => {
   if (e.target.id === 'edPlayer') { S.adminEdit = { uid: e.target.value, picks: {}, tb: null }; render(); return; }
-  if (e.target.id !== 'paidBox' || !S.user) return;
-  const sh = mySheet();
-  S.draft.paid = e.target.checked === !!(sh && sh.paid) ? null : e.target.checked;
-  render();
 });
 document.addEventListener('input', (e) => {
   const id = e.target.id;
@@ -572,7 +532,6 @@ function renderPicks(games) {
   const d = S.draft;
   const myPicks = Object.assign({}, (sheet && sheet.picks) || {});
   Object.keys(d.picks).forEach((gid) => { myPicks[gid] = { team: d.picks[gid], at: 0, draft: true }; });
-  const paid = d.paid != null ? d.paid : !!(sheet && sheet.paid);
   const removed = S.user && isRemoved(S.user.uid);
   const canPick = fbOn && !!S.user && !removed;
   const ready = games.filter(pickable);
@@ -599,11 +558,6 @@ function renderPicks(games) {
     h += '<div class="card namecard"><label for="nameBox"><b>Your name</b><span class="muted">This is how you show up in the standings</span></label>'
       + '<input id="nameBox" maxlength="30" autocomplete="name" value="' + esc(nameVal) + '"></div>';
     if (removed) h += '<div class="notice">You were removed from the pool. If that’s a mistake, contact ' + boss() + '.</div>';
-    else if (sheet && sheet.out) h += '<div class="notice">You’re not in the pool right now. To play, check “I’ve paid” and tap Save.</div>';
-    h += '<label class="card paidcard' + (paid ? ' on' : '') + '"><input type="checkbox" id="paidBox"' + (paid ? ' checked' : '') + (removed ? ' disabled' : '') + '>'
-      + '<span><b>I’ve paid my ' + esc(feeAmt || 'entry') + '</b><span class="muted">'
-      + (venmo ? 'Venmo <a href="https://venmo.com/u/' + esc(encodeURIComponent(venmo)) + '" target="_blank" rel="noopener">@' + esc(venmo) + '</a>. ' : '')
-      + 'You need to check this box to save your picks.</span></span></label>';
     if (ready.length) {
       h += '<div class="card summary"><div class="progress"><b>You’ve picked ' + made + ' of ' + ready.length + ' games</b>'
         + '<div class="bar"><i style="width:' + Math.round((made / ready.length) * 100) + '%"></i></div>'
@@ -638,9 +592,7 @@ function renderPicks(games) {
   });
   h += '</div>';
   if (fbOn && S.user && !removed) {
-    const entered = sheet && !sheet.out && (Object.keys(sheet.picks).length || sheet.tb != null || sheet.paid);
-    h += '<div class="card savecard' + (changeCount() ? ' dirty' : '') + '" id="saveCard">' + saveBarHtml()
-      + (entered && !seasonStarted() ? '<button class="linkbtn withdraw" data-act="withdraw">Not playing? Take me out of the pool</button>' : '') + '</div>';
+    h += '<div class="card savecard' + (changeCount() ? ' dirty' : '') + '" id="saveCard">' + saveBarHtml() + '</div>';
   }
   $('tab-picks').innerHTML = h;
   [['loginName', ln], ['loginPhone', lp]].forEach(([id, k]) => { if (k.focus && $(id)) $(id).focus(); });
@@ -653,14 +605,8 @@ function renderPicks(games) {
 const logoImg = (t, cls) => (t.logo ? '<img class="' + (cls || 'lg') + '" src="' + esc(t.logo) + '" alt="" loading="lazy">' : '');
 const teamBy = (g, abbr) => (g.home.abbr === abbr ? g.home : g.away.abbr === abbr ? g.away : null);
 const isMe = (uid) => !!(S.user && uid === S.user.uid);
-function paidMark(r) {
-  if (statusOf(r.uid).confirmed) return '<span class="pd ok" title="Payment confirmed">✓ Paid</span>';
-  return r.paid ? '<span class="pd said" title="Checked the box — not confirmed yet">Said paid</span>' : '<span class="pd no">Not paid</span>';
-}
 function adminBtns(uid) {
-  const st = statusOf(uid);
-  return '<div class="adm"><button class="btn sm' + (st.confirmed ? '' : ' ghost') + '" data-act="confirm" data-u="' + esc(uid) + '" data-on="' + (st.confirmed ? '0' : '1') + '">' + (st.confirmed ? 'Paid ✓' : 'Mark paid') + '</button>'
-    + '<button class="btn sm ghost" data-act="edit" data-u="' + esc(uid) + '">Edit picks</button>'
+  return '<div class="adm"><button class="btn sm ghost" data-act="edit" data-u="' + esc(uid) + '">Edit picks</button>'
     + '<button class="btn sm ghost" data-act="remove" data-u="' + esc(uid) + '" data-on="1">Remove</button></div>';
 }
 // Big, simple standings: one row per player.
@@ -674,7 +620,7 @@ function standingsHtml(sc) {
     h += '<li class="srow' + (isMe(r.uid) ? ' mine' : '') + (won ? ' won' : '') + (r.out ? ' out' : '') + '">'
       + '<span class="pos">' + (won ? '🏆' : r.rank) + '</span>'
       + '<span class="who2"><b>' + esc(nameOf(r.uid)) + (isMe(r.uid) ? ' <small>(you)</small>' : '') + '</b>'
-      + '<small>' + paidMark(r) + (r.tb != null ? ' · Tiebreaker: ' + (tbShow ? r.tb : 'hidden') : '') + (left ? ' · ' + left + ' pick' + (left > 1 ? 's' : '') + ' still to be decided' : '') + (r.out ? ' · can’t win' : '') + '</small></span>'
+      + '<small>' + [r.tb != null ? 'Tiebreaker guess: ' + (tbShow ? r.tb : 'hidden') : '', left ? left + ' pick' + (left > 1 ? 's' : '') + ' still to be decided' : '', r.out ? 'can’t win' : ''].filter(Boolean).join(' · ') + '</small></span>'
       + '<span class="rec"><b class="w">' + r.w + '</b><small>right</small></span>'
       + '<span class="rec"><b class="l">' + r.l + '</b><small>wrong</small></span>'
       + (S.admin ? adminBtns(r.uid) : '') + '</li>';
@@ -772,8 +718,7 @@ function renderRules() {
   const fk = firstKick(games);
   $('tab-rules').innerHTML = '<div class="card rules"><h2>How to play</h2><ol>'
     + '<li><b>Join.</b> On <b>My Picks</b>, type your name and phone number and tap <b>Start picking</b>. Use the same phone number to come back later.</li>'
-    + (fee || venmo ? '<li><b>Pay' + (feeAmt ? ' ' + esc(feeAmt) : '') + '.</b> ' + (venmo ? 'Use the Venmo button at the top (@' + esc(venmo) + '). ' : '') + 'Then check the <b>“I’ve paid”</b> box.</li>' : '<li><b>Check the “I’ve paid” box</b> once you’ve paid.</li>')
-    + '<li><b>Pick a winner for every bowl game.</b> Tap the team you think will win. Your pick turns navy blue.</li>'
+    + '<li><b>Pick a winner for every bowl game.</b> Tap the team you think will win. Your pick turns dark blue.</li>'
     + '<li><b>Tiebreaker.</b> Guess the total points in the ' + esc(tbg ? tbg.bowl : 'National Championship') + '.</li>'
     + '<li><b>Tap “Save my picks”</b> at the bottom. You can change picks and save again any time before each game starts.</li></ol>'
     + '<h2>Rules</h2><ul>'

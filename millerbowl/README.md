@@ -2,15 +2,15 @@
 
 College football bowl pick'em: pick the winner of every bowl game and College Football
 Playoff game, and guess the total points of the National Championship as the tiebreaker.
-Baby blue, navy and white, with big letters, big team logos and big buttons so it's easy to
-read and tap.
+A family pool, no money involved. Plain white, navy and baby blue with large Arial text,
+big team logos and big buttons so it's easy to read and tap.
 
 This folder is its own website, separate from Albritton's Pick Em's. It works the same way
 (name + phone number login, one Save button, commissioner tools), but for one bowl season
 instead of NFL weeks.
 
 - **My Picks** — every bowl, grouped by day, with each school's logo, ranking and record.
-  Type your name and phone number, check "I've paid", tap a team in each game, enter the
+  Type your name and phone number, tap a team in each game, enter the
   tiebreaker under the National Championship, and tap **Save my picks**. The Save button
   floats at the bottom of the screen whenever there are unsaved changes.
 - **Standings** — a large, simple list: rank, name, number right, number wrong. Below it,
@@ -31,7 +31,6 @@ fills in its teams.
   teams are known, and players come back to pick them.
 - Tie on points → closest guess to the National Championship's total points wins.
 - A canceled game counts for nobody.
-- Players must check "I've paid" before they can save picks.
 - The Celebration Bowl (an FCS game) is left out. Change `hideBowls` in `config.js` to
   include it or to leave out other bowls.
 
@@ -52,8 +51,6 @@ Use a **new** Firebase project so this pool's data stays separate from Albritton
 ### 2. Settings in `config.js`
 - `commissioner`: the commissioner's email (lowercase). **Put the same email in
   `firestore.rules`** where it says `PASTE_COMMISSIONER_EMAIL`, then publish the rules again.
-- `venmo`: Venmo tag for the Pay button (no @). `""` hides the button.
-- `entryFee`: e.g. `"$20 entry"`. `potPerEntry`: e.g. `20` to show the pot total; `0` hides it.
 - `season`: `2026` for the 2026–27 bowls. Change it to `2027` next year.
 
 ### 3. Vercel (hosting)
@@ -69,7 +66,7 @@ Use a **new** Firebase project so this pool's data stays separate from Albritton
 Tap **Commissioner** at the bottom of the site and log in with the `commissioner` email.
 - **First time:** type a password and tap **First time? Create the account**. Firebase emails
   a link to that address. Click it, come back and **Sign in**.
-- On **Standings** each player gets **Mark paid**, **Edit picks** and **Remove**.
+- On **Standings** each player gets **Edit picks** and **Remove**.
 - **✎ Edit someone's picks** → choose a player → tap teams → **Save**. Commissioner changes
   count no matter when they're made, even after kickoff, and show a ✎ in the grid.
 - **+ Add a new person…** in that list adds someone with no phone login (e.g. they called
@@ -85,6 +82,6 @@ Tap **Commissioner** at the bottom of the site and log in with the `commissioner
 
 ## Files
 - `index.html`, `style.css`, `app.js` — the site
-- `config.js` — Firebase keys, season, Venmo, entry fee, commissioner email
+- `config.js` — Firebase keys, season, commissioner email
 - `firestore.rules` — who can change what
 - `logo.svg` / `logo.png` — the logo (PNG is the phone home-screen icon)

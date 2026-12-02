@@ -8,10 +8,7 @@
 <meta name="description" content="Pick the winner of every college football bowl game.">
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="apple-touch-icon" href="logo.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Saira:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202611230001">
+<link rel="stylesheet" href="style.css?v=202612020001">
 </head>
 <body>
 <header class="top">
@@ -19,19 +16,11 @@
     <div class="brand">
       <img class="logo" src="logo.svg" alt="Miller Bowl Pick 'Em logo">
       <div>
-        <h1>Miller Bowl Pick&nbsp;'Em</h1>
+        <h1>Miller Bowl Pick&nbsp;’Em</h1>
         <div class="sub">Pick the winner of every bowl game</div>
       </div>
     </div>
     <div class="who" id="who"></div>
-  </div>
-  <div class="paybar" id="paybar">
-    <a class="venmo" id="venmoLink" href="#" target="_blank" rel="noopener" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.6 3c.7 1.1 1 2.3 1 3.8 0 4.7-4 10.8-7.3 15.2H5.8L2.8 4.4l6.6-.6 1.6 12.8c1.5-2.4 3.3-6.2 3.3-8.8 0-1.4-.2-2.4-.6-3.2z"/></svg>
-      <span>Pay on Venmo <b id="venmoTag"></b></span>
-    </a>
-    <span class="fee" id="fee"></span>
-    <div class="pot" id="pot" hidden><b id="potAmt">$0</b><span id="potSub">in the pot</span></div>
   </div>
   <nav class="tabs" role="tablist">
     <button data-tab="picks" role="tab">My Picks</button>
@@ -51,7 +40,7 @@
 <div class="modal" id="adminModal" hidden>
   <form class="modal-card" id="adminForm">
     <h2>Commissioner</h2>
-    <p>Login for marking who paid, editing picks and removing people.</p>
+    <p>Login for editing picks and removing people.</p>
     <input id="adminEmail" type="email" autocomplete="username" placeholder="Email" required>
     <input id="adminPass" type="password" autocomplete="current-password" placeholder="Password (6+ characters)" minlength="6" required>
     <div class="row">
@@ -68,7 +57,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="config.js?v=202611230001"></script>
-<script src="app.js?v=202611230001"></script>
+<script src="config.js?v=202612020001"></script>
+<script src="app.js?v=202612020001"></script>
 </body>
 </html>
