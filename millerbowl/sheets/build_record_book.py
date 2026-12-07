@@ -1,6 +1,6 @@
 import os
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'plainnames.py')).read())
-import json, re, sys
+import json, re, sys, datetime as dt
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.worksheet.datavalidation import DataValidation
@@ -19,7 +19,8 @@ G = []
 for e in sorted(d['events'], key=lambda e: (e['date'], e['id'])):
     c = e['competitions'][0]
     t = {x['homeAway']: (None if int(x['team']['id']) < 0 else x['team']['location']) for x in c['competitors']}
-    G.append(dict(bowl=plain(bowl(((c.get('notes') or [{}])[0]).get('headline', ''))), a=t['away'], h=t['home']))
+    k = dt.datetime.fromisoformat(e['date'].replace('Z', '+00:00')).astimezone(dt.timezone(dt.timedelta(hours=-5)))
+    G.append(dict(bowl=plain(bowl(((c.get('notes') or [{}])[0]).get('headline', ''))), a=t['away'], h=t['home'], day=k.strftime('%a, %b ') + str(k.day)))
 N = len(G)
 PEOPLE = ["Micah", "Violet", "Gretchen", "Josh", "Harrison", "Brad", "Elizabeth", "Grandma Miller", "Grandpa Miller"]
 P = len(PEOPLE)
@@ -62,14 +63,17 @@ pk[f'A{P+3}'].font = F(11, False, '4A5A6E')
 rb['A1'] = 'Miller Bowl Record Book'
 rb.merge_cells('A1:F1'); rb['A1'].font = F(18, True, WHITE); rb['A1'].fill = fill(NAVY); rb['A1'].alignment = Alignment(vertical='center', indent=1); rb.row_dimensions[1].height = 38
 for col in range(3, 3 + N): rb.cell(1, col).fill = fill(NAVY)
-rb['A2'] = 'Best record at the top. Pick each winner in the yellow row; right picks turn green, wrong picks red. 1 point per game.'
-rb['A2'].font = F(11, False, '4A5A6E')
+rb['A2'] = 'Date'
+for col in range(1, 3 + N):
+    c = rb.cell(2, col); c.font = F(11, True, '1E4D2B'); c.alignment = Alignment(horizontal='center' if col > 2 else 'right', vertical='center', indent=0 if col > 2 else 1); c.border = box
+rb.row_dimensions[2].height = 24
 rb['A3'], rb['B3'] = 'Name', 'Correct'
 rb['A4'] = 'Game'; rb['A5'] = 'Winner'
 for g, x in enumerate(G):
     col = rc(g)
     rb[f'{col}3'] = x['bowl']
     rb[f'{col}4'] = f"{x['a'] or 'TBD'} vs {x['h'] or 'TBD'}"
+    rb[f'{col}2'] = x['day']
 for col in range(1, 3 + N):
     h = rb.cell(3, col); h.font = F(11, True, WHITE); h.fill = fill(NAVY); h.alignment = Alignment(wrap_text=True, vertical='center', horizontal='center'); h.border = box
     m = rb.cell(4, col); m.font = F(11, True); m.fill = fill(BABY); m.alignment = Alignment(wrap_text=True, vertical='center', horizontal='center'); m.border = box
