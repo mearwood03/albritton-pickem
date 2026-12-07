@@ -33,14 +33,30 @@ c = cols[0] if cols else OxmlElement('w:cols')
 c.set(qn('w:num'), '2'); c.set(qn('w:space'), str(int(0.4 * 1440)))
 if not cols: s2._sectPr.append(c)
 per = (len(games) + 3) // 4   # games per column (10)
+# Center each column's games: one shared left edge per column, set so the widest line is centered.
+from PIL import ImageFont
+_R = ImageFont.truetype('/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf', 120)
+_B = ImageFont.truetype('/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf', 120)
+wpt = lambda txt, f: f.getlength(txt) / 10  # width in points at 12pt
+COLW = (8.5 - 1.5 - 0.4) / 2 * 72
+indent = {}
+for col in range((len(games) + per - 1) // per):
+    blk = games[col * per:(col + 1) * per]
+    widest = max(max(wpt(b, _B), wpt(a, _R), wpt(h, _R)) for b, a, h in blk)
+    indent[col] = max(0, (COLW - widest) / 2)
 for i, (b, a, h) in enumerate(games):
+    # this bowl name centered in its column; its teams start where the bowl name starts
+    x = (COLW - wpt(b, _B)) / 2
+    x = max(0, min(x, COLW - max(wpt(a, _R), wpt(h, _R)) - 2))
+    ind = Pt(x)
     p = doc.add_paragraph()
+    p.paragraph_format.left_indent = ind
     if i and i % per == 0:
         p.add_run().add_break(WD_BREAK.COLUMN)
     p.add_run(b).bold = True
     p.paragraph_format.keep_with_next = True; p.paragraph_format.space_after = Pt(5)
     for team, last in ((a, False), (h, True)):
-        q = doc.add_paragraph(team)
+        q = doc.add_paragraph(team); q.paragraph_format.left_indent = ind
         if not last: q.paragraph_format.keep_with_next = True; q.paragraph_format.space_after = Pt(5)
         else: q.paragraph_format.space_after = Pt(14)
 
