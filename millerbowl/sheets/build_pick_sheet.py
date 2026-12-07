@@ -38,11 +38,11 @@ for i, (b, a, h) in enumerate(games):
     if i and i % per == 0:
         p.add_run().add_break(WD_BREAK.COLUMN)
     p.add_run(b).bold = True
-    p.paragraph_format.keep_with_next = True
+    p.paragraph_format.keep_with_next = True; p.paragraph_format.space_after = Pt(5)
     for team, last in ((a, False), (h, True)):
         q = doc.add_paragraph(team)
-        if not last: q.paragraph_format.keep_with_next = True
-        else: q.paragraph_format.space_after = Pt(18)
+        if not last: q.paragraph_format.keep_with_next = True; q.paragraph_format.space_after = Pt(5)
+        else: q.paragraph_format.space_after = Pt(14)
 
 doc.save(out)
 print(len(games), per)
