@@ -16,7 +16,7 @@ games = []
 for e in sorted(d['events'], key=lambda e: (e['date'], e['id'])):
     c = e['competitions'][0]; b = bowl(((c.get('notes') or [{}])[0]).get('headline', ''))
     if b is None: continue
-    t = {x['homeAway']: x['team']['location'] for x in c['competitors']}
+    t = {x['homeAway']: x['team']['location'] + (' (' + x['records'][0]['summary'] + ')' if x.get('records') else '') for x in c['competitors']}
     games.append((plain(b), t['away'], t['home']))
 doc = Document()
 st = doc.styles['Normal']; st.font.name = 'Arial'; st.font.size = Pt(12)
@@ -26,26 +26,23 @@ sec = doc.sections[0]
 sec.page_width, sec.page_height = Inches(8.5), Inches(11)
 for side in ('left_margin', 'right_margin'): setattr(sec, side, Inches(0.75))
 sec.top_margin = sec.bottom_margin = Inches(0.6)
-t = doc.add_paragraph(); r = t.add_run("Miller Bowl Pick 'Em 2026-27"); r.bold = True; r.font.size = Pt(14)
-t.alignment = WD_ALIGN_PARAGRAPH.CENTER; t.paragraph_format.space_after = Pt(10)
-# two-column section, continuous
-s2 = doc.add_section(WD_SECTION.CONTINUOUS)
+# two columns on every page
+s2 = sec
 cols = s2._sectPr.xpath('./w:cols')
 c = cols[0] if cols else OxmlElement('w:cols')
 c.set(qn('w:num'), '2'); c.set(qn('w:space'), str(int(0.4 * 1440)))
 if not cols: s2._sectPr.append(c)
 per = (len(games) + 3) // 4   # games per column (10)
 for i, (b, a, h) in enumerate(games):
-    p = doc.add_paragraph(); p.add_run(b).bold = True
+    p = doc.add_paragraph()
+    if i and i % per == 0:
+        p.add_run().add_break(WD_BREAK.COLUMN)
+    p.add_run(b).bold = True
     p.paragraph_format.keep_with_next = True
     for team, last in ((a, False), (h, True)):
-        q = doc.add_paragraph('☐  ' + team); q.paragraph_format.left_indent = Inches(0.15)
+        q = doc.add_paragraph(team)
         if not last: q.paragraph_format.keep_with_next = True
-        else: q.paragraph_format.space_after = Pt(13)
-    n = i + 1
-    if n < len(games) and n % per == 0:
-        brk = doc.add_paragraph().add_run()
-        brk.add_break(WD_BREAK.COLUMN)
-        brk._parent.paragraph_format.space_after = Pt(0)
+        else: q.paragraph_format.space_after = Pt(18)
+
 doc.save(out)
 print(len(games), per)
