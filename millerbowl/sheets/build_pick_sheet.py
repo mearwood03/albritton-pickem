@@ -42,13 +42,13 @@ COLW = (8.5 - 1.5 - 0.4) / 2 * 72
 indent = {}
 for col in range((len(games) + per - 1) // per):
     blk = games[col * per:(col + 1) * per]
-    widest = max(max(wpt(b, _B), wpt(a, _R), wpt(h, _R)) for b, a, h in blk)
-    indent[col] = max(0, (COLW - widest) / 2)
+    # one straight left edge per column, placed so the bowl names sit centered in the column,
+    # pulled left only as far as needed for the longest team line to fit
+    bowls = max(wpt(b, _B) for b, a, h in blk)
+    longest = max(max(wpt(b, _B), wpt(a, _R), wpt(h, _R)) for b, a, h in blk)
+    indent[col] = max(0, min((COLW - bowls) / 2, COLW - longest - 4))
 for i, (b, a, h) in enumerate(games):
-    # this bowl name centered in its column; its teams start where the bowl name starts
-    x = (COLW - wpt(b, _B)) / 2
-    x = max(0, min(x, COLW - max(wpt(a, _R), wpt(h, _R)) - 2))
-    ind = Pt(x)
+    ind = Pt(indent[i // per])
     p = doc.add_paragraph()
     p.paragraph_format.left_indent = ind
     if i and i % per == 0:
