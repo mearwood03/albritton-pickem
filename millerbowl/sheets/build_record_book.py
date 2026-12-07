@@ -1,3 +1,5 @@
+import os
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'plainnames.py')).read())
 import json, re, sys
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -17,7 +19,7 @@ G = []
 for e in sorted(d['events'], key=lambda e: (e['date'], e['id'])):
     c = e['competitions'][0]
     t = {x['homeAway']: (None if int(x['team']['id']) < 0 else x['team']['location']) for x in c['competitors']}
-    G.append(dict(bowl=bowl(((c.get('notes') or [{}])[0]).get('headline', '')), a=t['away'], h=t['home']))
+    G.append(dict(bowl=plain(bowl(((c.get('notes') or [{}])[0]).get('headline', ''))), a=t['away'], h=t['home']))
 N = len(G)
 PEOPLE = ["Micah", "Violet", "Gretchen", "Josh", "Harrison", "Brad", "Elizabeth", "Grandma Miller", "Grandpa Miller"]
 P = len(PEOPLE)

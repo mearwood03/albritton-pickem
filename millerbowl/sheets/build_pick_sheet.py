@@ -1,15 +1,17 @@
+import os
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'plainnames.py')).read())
 import json, re, html, sys
 d = json.load(open(sys.argv[1] if len(sys.argv) > 1 else 'bowls.json'))
 def bowl(h):
     h = re.sub(r'\s+Presented by.*$', '', h).strip()
     m = re.match(r'^College Football Playoff (First Round|Quarterfinal|Semifinal|National Championship)', h)
-    return (None if m and m.group(1) != 'First Round' else ('College Football Playoff, First Round' if m else h))
+    return (None if m and m.group(1) != 'First Round' else ('Playoff First Round' if m else h))
 rows = []
 for e in sorted(d['events'], key=lambda e: (e['date'], e['id'])):
     c = e['competitions'][0]; b = bowl(((c.get('notes') or [{}])[0]).get('headline', ''))
     if b is None: continue
     t = {x['homeAway']: x['team']['location'] for x in c['competitors']}
-    rows.append((b, t['away'], t['home']))
+    rows.append((plain(b), t['away'], t['home']))
 E = html.escape
 td = lambda s, w, extra='': f'<td width="{w}" style="width:{w}px;border:1px solid #000;padding:3px 5px;font-family:Arial;font-size:12pt;color:#000{extra}">{s}</td>'
 H = ['<html><head><meta charset="utf-8"></head><body style="font-family:Arial;font-size:12pt;color:#000">',
