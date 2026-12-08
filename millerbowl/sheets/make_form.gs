@@ -77,7 +77,7 @@ function makeForm() {
   // Stop taking answers at the first kickoff.
   ScriptApp.newTrigger('closeForm').timeBased().at(CLOSE_AT).create();
   PropertiesService.getScriptProperties().setProperty('FORM_ID', form.getId());
-  Logger.log('Send this link to everyone: ' + form.shortenFormUrl(form.getPublishedUrl()));
+  Logger.log('Send this link to everyone: ' + form.getPublishedUrl());
   Logger.log('Edit the form here: ' + form.getEditUrl());
 }
 
