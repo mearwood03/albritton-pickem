@@ -68,9 +68,49 @@
     return svg;
   }
 
+  // Falling snow: a canvas behind the light strings. Few, soft flakes; pauses when the tab is hidden.
+  const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let canvas = null, ctx = null, flakes = [], raf = 0, last = 0;
+  function startSnow() {
+    stopSnow();
+    if (!on || still) return;
+    canvas = document.createElement('canvas');
+    canvas.className = 'xmas-snow';
+    layer.insertBefore(canvas, layer.firstChild);
+    ctx = canvas.getContext('2d');
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = canvas.width = Math.round(window.innerWidth * dpr), h = canvas.height = Math.round(window.innerHeight * dpr);
+    canvas.style.width = window.innerWidth + 'px'; canvas.style.height = window.innerHeight + 'px';
+    const n = window.innerWidth < 700 ? 40 : 90;
+    flakes = Array.from({ length: n }, () => ({
+      x: Math.random() * w, y: Math.random() * h, r: (1 + Math.random() * 2.6) * dpr,
+      vy: (18 + Math.random() * 36) * dpr, drift: Math.random() * Math.PI * 2, a: .45 + Math.random() * .5,
+    }));
+    last = performance.now();
+    const tick = (t) => {
+      const dt = Math.min(.05, (t - last) / 1000); last = t;
+      ctx.clearRect(0, 0, w, h);
+      for (const f of flakes) {
+        f.drift += dt * .8;
+        f.y += f.vy * dt;
+        f.x += Math.sin(f.drift) * 14 * dpr * dt;
+        if (f.y > h + 5) { f.y = -5; f.x = Math.random() * w; }
+        if (f.x < -5) f.x = w + 5; else if (f.x > w + 5) f.x = -5;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,' + f.a + ')'; ctx.fill();
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  }
+  function stopSnow() { cancelAnimationFrame(raf); raf = 0; if (canvas) canvas.remove(); canvas = null; }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cancelAnimationFrame(raf); else if (canvas) { last = performance.now(); startSnow(); } });
+
   function build() {
+    stopSnow();
     layer.innerHTML = '';
     if (!on) return;
+    startSnow();
     const w = document.documentElement.clientWidth, h = window.innerHeight;
     layer.appendChild(string(w, true));
     if (w >= 700) { // side strings only where there's room beside the content

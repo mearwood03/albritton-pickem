@@ -322,6 +322,7 @@ h1 {
 
 /* Christmas lights (christmas.js) */
 #xmas { position: fixed; inset: 0; pointer-events: none; z-index: 15; overflow: hidden; }
+.xmas-snow { position: absolute; inset: 0; }
 .xmas-string { position: absolute; overflow: visible; }
 .xmas-string.xs-top { top: 0; left: 0; }
 .xmas-string.xs-left { left: 0; top: 0; }
