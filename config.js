@@ -15,6 +15,8 @@ window.PICKEM_CONFIG = {
   entryFee: "$21 entry",
   // Pot of gold at the top: this many dollars per entry in the week shown.
   potPerEntry: 20,
+  // Christmas lights overlay (christmas.js): on Dec 1 – Jan 6. Set enabled: false to turn it off for everyone.
+  christmas: { enabled: true },
   // Tuesday that Week 1 starts (Eastern). The site opens on the current week and turns over each Tuesday.
   week1Start: "2026-09-08",
   // Through this week, each game locked at its own kickoff. From the next week on, everything locks

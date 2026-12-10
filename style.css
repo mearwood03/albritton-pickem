@@ -319,3 +319,34 @@ h1 {
 .mnfsc input { width: 64px; background: var(--navy); border: 1px solid var(--line); border-radius: 9px; padding: 6px; font-size: 16px; text-align: center; }
 
 .savecard .withdraw { display: block; margin: 12px auto 0; }
+
+/* Christmas lights (christmas.js) */
+#xmas { position: fixed; inset: 0; pointer-events: none; z-index: 15; overflow: hidden; }
+.xmas-string { position: absolute; overflow: visible; }
+.xmas-string.xs-top { top: 0; left: 0; }
+.xmas-string.xs-left { left: 0; top: 0; }
+.xmas-string.xs-right { right: 0; top: 0; }
+.xmas-wire { fill: none; stroke: #0d3b1e; stroke-width: 2.2; }
+.xmas-socket { fill: #1d4d2a; }
+.xmas-glass { filter: drop-shadow(0 0 4px var(--c)) drop-shadow(0 0 10px var(--c)); }
+.xmas-bulb { animation: xmas-twinkle 2.4s ease-in-out infinite; }
+@keyframes xmas-twinkle { 0%, 100% { opacity: 1; } 45% { opacity: .35; } 55% { opacity: .35; } }
+/* a row of little lights along the top of every card */
+body.xmas-on .card, body.xmas-on .game { position: relative; }
+body.xmas-on .card::before, body.xmas-on .game::before {
+  content: ""; position: absolute; left: 14px; right: 14px; top: -4px; height: 8px; pointer-events: none;
+  background:
+    radial-gradient(circle, #ff2d2d 2.6px, transparent 3.4px) 0 0 / 60px 8px repeat-x,
+    radial-gradient(circle, #1fd65f 2.6px, transparent 3.4px) 15px 0 / 60px 8px repeat-x,
+    radial-gradient(circle, #ffd21f 2.6px, transparent 3.4px) 30px 0 / 60px 8px repeat-x,
+    radial-gradient(circle, #2d8cff 2.6px, transparent 3.4px) 45px 0 / 60px 8px repeat-x;
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, .6));
+  animation: xmas-card 3s steps(2, jump-none) infinite;
+}
+body.xmas-on .card:nth-child(2n)::before, body.xmas-on .game:nth-child(2n)::before { animation-delay: -1.5s; }
+@keyframes xmas-card { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+body.xmas-on .top { box-shadow: 0 6px 24px -10px rgba(255, 45, 45, .35); }
+.xmas-toggle { font-size: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .xmas-bulb, body.xmas-on .card::before, body.xmas-on .game::before { animation: none; }
+}
