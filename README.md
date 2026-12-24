@@ -33,6 +33,31 @@ automatically: every 30 seconds while games are on, every 5 minutes otherwise.
   server clock, and anything saved after Thursday kickoff shows as "late" and doesn't count.
 - Players must check "I've paid" before they can pick.
 
+## Playoff Fantasy (Playoffs tab)
+A separate game for the NFL playoffs, in `playoffs.js`, using the same name + phone login and the
+same commissioner.
+
+- **Roster:** 2 QB, 4 RB, 4 WR, 2 TE — 12 players, each from a **different** playoff team, so 2 of the
+  14 playoff teams go unused. Fullbacks count as RBs.
+- **Elimination:** when a player's team loses, he stops scoring. Points he already scored still count.
+- **Scoring (PPR):** 1 per catch, 0.1 per rushing/receiving yard, 0.04 per passing yard, 6 per
+  rushing/receiving TD, 4 per passing TD, −2 per interception or lost fumble, 6 per kick/punt return TD.
+  Stats come from ESPN box scores. Two-point conversions aren't in ESPN's box score, so they don't count.
+- **Winner:** highest total after the Super Bowl. $50 buy-in, 80% of the pot to 1st, 20% to 2nd;
+  a tie splits the places it covers. All of this is in `config.js` → `playoffFantasy`.
+- **Timing:** the playoff field (seeds 1–7 per conference from ESPN standings) is set once every Week 18
+  game is final. Before that the tab shows the projected field, and `?pff=preview` lets anyone try the
+  team builder with it (nothing saves). Rosters lock at the first Wild Card kickoff; other people's teams
+  stay hidden until then. A team saved after kickoff shows as "late" and doesn't count.
+- **Entries closed for now:** with `entriesOpen: false` in `config.js`, anyone can fill out a team
+  (no login) and it stays on their own phone, but the **Enter my team** button is inactive. Set it to
+  `true` to open entries; teams people already filled out carry over.
+- **Commissioner:** under **Standings**, Blake gets Mark paid, Edit team (counts any time, marked ✎),
+  Remove/Restore, and **Edit someone's team → + Add a new person**. When Blake opens the tab after the
+  Wild Card schedule is out, the site stores the kickoff time so the database refuses late saves.
+- **Firestore:** `pff/<season>_<uid>` (a player's team) and `pffStatus/<season>_<uid>` (Blake's marks).
+  **Publish `firestore.rules` again** after this update, or nobody can save a playoff team.
+
 ## Commissioner (Blake)
 Tap **Commissioner** at the bottom of the site and log in with
 blakealbritton6@gmail.com.
@@ -99,4 +124,5 @@ blakealbritton6@gmail.com.
 - `config.js` — Firebase keys, Venmo tag, entry fee, commissioner email
 - `history.js` — Weeks 1–5 from the spreadsheet (wins per entry, weekly winners, and which
   spreadsheet name is which site player); shown on the Season tab
+- `playoffs.js` — the Playoff Fantasy tab
 - `firestore.rules` — who can change what (each player only their own picks; only Blake marks paid / removes)

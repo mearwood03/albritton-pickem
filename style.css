@@ -351,3 +351,114 @@ body.xmas-on .top { box-shadow: 0 6px 24px -10px rgba(255, 45, 45, .35); }
 @media (prefers-reduced-motion: reduce) {
   .xmas-bulb, body.xmas-on .card::before, body.xmas-on .game::before { animation: none; }
 }
+
+/* ---------------- Playoff Fantasy (playoffs.js) ---------------- */
+#tab-pff { max-width: 680px; margin: 0 auto; }
+#tab-pff .notice a { color: #7cc4ff; }
+.pffpot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pffpot-main { display: flex; align-items: center; gap: 10px; }
+.pffpot-main .potsvg { width: 52px; height: 52px; object-fit: contain; }
+.pffpot-main b { display: block; font-size: 26px; line-height: 1; font-weight: 800; color: #ffd54a; }
+.pffpot-main span { font-size: 12px; color: var(--muted); }
+.pffpay { display: flex; gap: 8px; }
+.pffpay > div { background: var(--navy-3); border-radius: 10px; padding: 6px 12px; text-align: center; min-width: 76px; }
+.pffpay span { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.pffpay b { display: block; font-size: 18px; }
+.pffpay small { font-size: 10px; color: var(--muted); }
+.pffrules ul { margin: 0; padding-left: 18px; font-size: 14px; }
+.pffrules li { margin: 4px 0; }
+.pffstrip { margin-bottom: 12px; }
+.pffstrip > .muted { font-size: 12px; margin-bottom: 6px; }
+.pffteams { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.pfft { display: flex; flex-direction: column; align-items: center; background: var(--navy-2); border: 1px solid var(--line); border-radius: 10px; padding: 5px 2px; font-size: 11px; line-height: 1.15; min-width: 0; }
+.pfft img { width: 26px; height: 26px; object-fit: contain; }
+.pfft small { font-size: 9px; color: var(--muted); white-space: nowrap; }
+.pfft.used { border-color: var(--orange); background: rgba(251, 79, 20, .16); }
+.pfft.used small { color: #ffb08f; font-weight: 700; }
+.pfft.gone { opacity: .35; }
+.pffteam { padding: 12px; }
+.pffhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.pffhead .muted { font-size: 12px; }
+.pffteam > .bar { margin: 6px 0 10px; }
+.pffgrp { margin-top: 10px; }
+.pffgl { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 5px 2px; font-weight: 700; }
+.pffslot { text-align: left; display: flex; align-items: center; gap: 10px; background: var(--navy-3); border: 2px solid transparent; border-radius: 12px; padding: 7px 10px; margin-bottom: 6px; min-height: 54px; }
+.pffslot[data-pff] { cursor: pointer; }
+.pffslot.open { border: 2px dashed rgba(255, 255, 255, .22); background: transparent; }
+.pffslot.open:hover, .pffslot.filled[data-pff]:hover { border-color: rgba(251, 79, 20, .6); }
+.pffslot.gone { opacity: .5; }
+.pffslot.gone .pffn b { text-decoration: line-through; }
+.pffpos { flex: none; width: 34px; height: 24px; display: grid; place-items: center; border-radius: 6px; background: var(--navy); font-size: 11px; font-weight: 800; color: #ffb08f; }
+.pffhs { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: rgba(255,255,255,.08); flex: none; }
+.pffn { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pffn b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pffn small { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 4px; white-space: nowrap; overflow: hidden; }
+.pffn small img { width: 16px; height: 16px; object-fit: contain; }
+.pffn em { color: #ffb08f; font-style: normal; }
+.pffn.pffempty { color: var(--muted); font-size: 14px; }
+.pffadd { font-size: 22px; color: var(--orange); font-weight: 700; padding: 0 4px; }
+.pffpts { font-family: var(--font); font-weight: 800; font-size: 18px; }
+.pffx { font-size: 16px; text-decoration: none; padding: 4px 6px; }
+.livedot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); animation: pulse 1.2s infinite; }
+.pfftotal { display: flex; align-items: baseline; gap: 10px; border-top: 1px solid var(--line); margin-top: 8px; padding-top: 10px; }
+.pfftotal b { font-size: 24px; }
+.pfftotal .muted { margin-left: auto; font-size: 12px; }
+/* player chooser */
+body.pff-modal { overflow: hidden; }
+.pffmodal { place-items: end center; padding: 0; }
+.pffchoose { max-width: 560px; height: min(86vh, 760px); display: flex; flex-direction: column; padding: 14px; border-radius: var(--radius) var(--radius) 0 0; }
+@media (min-width: 700px) { .pffmodal { place-items: center; padding: 16px; } .pffchoose { border-radius: var(--radius); } }
+.pffch { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.pffch .linkbtn { font-size: 14px; }
+.pffchoose #pffSearch { margin-bottom: 8px; }
+.pfflist { overflow-y: auto; flex: 1; -webkit-overflow-scrolling: touch; margin: 0 -4px; padding: 0 4px; }
+.pffct { margin-bottom: 10px; }
+.pffcth { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; background: var(--navy-2); padding: 6px 2px; z-index: 1; font-size: 14px; }
+.pffcth img { width: 24px; height: 24px; object-fit: contain; }
+.pffcth small { margin-left: auto; color: #ffb08f; font-size: 11px; }
+.pffct.taken .pffpl { opacity: .4; }
+.pffpl { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--navy-3); border: 2px solid transparent; border-radius: 10px; padding: 6px 10px; margin-bottom: 4px; }
+.pffpl:not(:disabled):hover { border-color: rgba(251, 79, 20, .6); }
+.pffpl:disabled { cursor: default; }
+.pffpl.on { border-color: var(--orange); }
+.pffpl span { display: flex; flex-direction: column; min-width: 0; }
+.pffpl b { font-size: 14px; }
+.pffpl small { font-size: 11px; color: var(--muted); }
+.pffpl em { color: #ffb08f; font-style: normal; }
+/* standings */
+.pffsheet tr.pffrow { cursor: pointer; }
+.pffsheet td.name .caret { display: inline-block; width: 14px; color: var(--muted); }
+.pffsheet td.name small { font-size: 11px; }
+.pffsheet .fx { font-style: normal; font-size: 11px; opacity: .85; }
+.pffdetail td { text-align: left; white-space: normal; background: rgba(0,0,0,.18); }
+.pffchips { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; width: 0; min-width: 100%; }
+.pffchip { display: flex; align-items: center; gap: 5px; background: var(--navy-3); border-radius: 8px; padding: 4px 7px; font-size: 12px; min-width: 0; }
+.pffchip i { font-style: normal; font-size: 9px; font-weight: 800; color: #ffb08f; width: 18px; flex: none; }
+.pffchip img { width: 16px; height: 16px; object-fit: contain; flex: none; }
+.pffchip .cn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pffchip b { font-size: 13px; }
+.pffchip.gone { opacity: .45; }
+.pffchip.gone .cn { text-decoration: line-through; }
+.pffchip.pffnone { color: var(--muted); }
+.legend i.gonei { background: rgba(255,255,255,.18); }
+@media (max-width: 560px) {
+  .pffteams { grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .pfft { font-size: 10px; padding: 4px 1px; }
+  .pfft img { width: 22px; height: 22px; }
+  .pfft small { font-size: 8px; }
+  .pffpay > div { min-width: 64px; padding: 5px 8px; }
+  .pffchips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pffsheet th, .pffsheet td { padding: 6px 5px; }
+  .pffsheet th { letter-spacing: .02em; font-size: 10px; }
+  .pffsheet td.tot { font-size: 15px; }
+  .tabs button { font-size: 13px; }
+}
+.pffprize { display: inline-block; background: rgba(52, 199, 123, .2); color: #7ee2a8; font-weight: 700; font-size: 11px; border-radius: 6px; padding: 0 5px; margin-left: 4px; }
+
+.pffrules ol { margin: 0; padding-left: 20px; font-size: 14px; }
+.pffrules li { margin: 5px 0; }
+.pffsoon { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: rgba(251, 79, 20, .14); border: 1px solid rgba(251, 79, 20, .5); font-size: 13px; }
+.pffhs.fb { object-fit: contain; padding: 5px; background: #fff; }
+.pffchs { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; background: rgba(255,255,255,.1); flex: none; }
+.pffchs.fb { object-fit: contain; padding: 2px; background: #fff; }
+.savecard .btn.save:disabled { background: #5b6b80; opacity: 1; }

@@ -23,7 +23,9 @@ const S = {
   rawDocs: [], adminEdit: null, results: {}, // results: saved final scores, '<season>-<week>' -> doc
   // commissioner's pick editor: { uid, picks: {}, tb }
 };
-try { S.tab = localStorage.getItem('ape:tab') === 'board' ? 'board' : 'picks'; } catch (e) {}
+try { const t = localStorage.getItem('ape:tab'); S.tab = t === 'board' || t === 'pff' ? t : 'picks'; } catch (e) {}
+// A link with ?pff=… opens the Playoff Fantasy tab.
+if (/[?&]pff=/.test(location.search)) S.tab = 'pff';
 
 /* ---------------- header bits ---------------- */
 const venmo = String(CFG.venmo || 'Blakealbritton6').replace(/^@/, '');
@@ -590,8 +592,20 @@ function renderPot() {
 }
 function render() {
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === S.tab));
-  ['picks', 'board'].forEach((t) => { $('tab-' + t).hidden = t !== S.tab; });
+  // Only the tab shown keeps its content, so ids like loginName are never on the page twice.
+  ['picks', 'board', 'pff'].forEach((t) => { const el = $('tab-' + t); if (!el) return; el.hidden = t !== S.tab; if (t !== S.tab) el.innerHTML = ''; });
   renderWho();
+  // Playoff Fantasy (playoffs.js) has no weeks and its own pot.
+  const pff = S.tab === 'pff';
+  document.querySelector('.weekbar').hidden = pff;
+  if (pff) {
+    $('pot').hidden = true;
+    const notes = [];
+    if (S.admin) notes.push('You’re signed in as <b>commissioner</b>. Mark who paid, edit anyone’s team, or remove people under Standings. <button class="btn sm ghost" data-act="logout">Sign out</button>');
+    $('notice').innerHTML = notes.join('<br>'); $('notice').hidden = !notes.length;
+    if (window.PFF) window.PFF.render(); else $('tab-pff').innerHTML = '<div class="empty">Loading…</div>';
+    return;
+  }
   if (!S.ready) { $('tab-' + S.tab).innerHTML = '<div class="empty">Loading this week’s games…</div>'; return; }
   $('wkLabel').textContent = 'Week ' + S.week;
   renderPot();
@@ -1014,6 +1028,9 @@ async function loadPickedWeeks() {
   if (weeks.length) render();
 }
 setInterval(() => { if (S.ready) loadPickedWeeks(); }, 20 * 1000);
+
+// Bridge for playoffs.js (Playoff Fantasy), which shares the login, commissioner and helpers.
+window.APE = { S, esc, toast, nameOf, why, fbOn, db: () => db, FV: () => FV, render };
 
 (async function start() {
   render();

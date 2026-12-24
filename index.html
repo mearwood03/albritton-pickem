@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612102330">
+<link rel="stylesheet" href="style.css?v=202612241900">
 </head>
 <body>
 <header class="top">
@@ -38,6 +38,7 @@
   <nav class="tabs" role="tablist">
     <button data-tab="picks" role="tab">My Picks</button>
     <button data-tab="board" role="tab">Leaderboard</button>
+    <button data-tab="pff" role="tab">Playoffs</button>
   </nav>
 </header>
 
@@ -51,6 +52,7 @@
 
   <section id="tab-picks" hidden></section>
   <section id="tab-board" hidden></section>
+  <section id="tab-pff" hidden></section>
 
   <p class="foot">Scores from ESPN, updated automatically <span id="updated"></span><br><button class="linkbtn" data-act="admin" id="adminLink">Commissioner</button></p>
 </main>
@@ -77,7 +79,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js?v=202612102330"></script>
 <script src="history.js?v=202612102330"></script>
-<script src="app.js?v=202612102330"></script>
+<script src="app.js?v=202612241900"></script>
+<script src="playoffs.js?v=202612241900"></script>
 <script src="christmas.js?v=202612102330"></script>
 </body>
 </html>
