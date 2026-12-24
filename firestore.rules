@@ -56,6 +56,42 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Playoff Fantasy (playoffs.js). One team per player per season, id "<season>_<uid>":
+    //   { uid, season, roster: [{ s, id, n, p, t }] (12 at most), paid, at }
+    // Every save stamps "at" with the server clock; the site ignores a team saved after the first
+    // Wild Card kickoff. Once Blake's page has stored that kickoff in pffStatus/meta-<season>,
+    // saves after it are refused outright. Removed players can't save.
+    match /pff/{id} {
+      allow read: if true;
+      allow create, update: if request.auth != null && validPff(id) && !pffRemoved(id) && beforePffLock(request.resource.data.season);
+      allow delete: if isAdmin();
+    }
+    // Blake's Playoff Fantasy marks, id "<season>_<uid>": confirmed (paid), removed, fix (a team he set,
+    // which always counts). Plus "meta-<season>" = { lockAt }.
+    match /pffStatus/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    function validPff(id) {
+      let d = request.resource.data;
+      return d.uid == request.auth.uid
+        && d.season is int
+        && id == string(d.season) + '_' + request.auth.uid
+        && d.keys().hasOnly(['uid', 'season', 'roster', 'paid', 'at'])
+        && d.roster is list && d.roster.size() <= 12
+        && d.paid is bool
+        && d.at == request.time;
+    }
+    function pffRemoved(id) {
+      let st = /databases/$(database)/documents/pffStatus/$(id);
+      return exists(st) && get(st).data.get('removed', false) == true;
+    }
+    function beforePffLock(season) {
+      let m = /databases/$(database)/documents/pffStatus/$('meta-' + string(season));
+      return !exists(m) || request.time < get(m).data.lockAt;
+    }
+
     function removed(id) {
       let st = /databases/$(database)/documents/status/$(id);
       return exists(st) && get(st).data.get('removed', false) == true;
