@@ -20,6 +20,12 @@ const PTS = Object.assign({ passYd: 0.04, passTd: 4, int: -2, rushYd: 0.1, rushT
 // ESPN postseason weeks: 1 Wild Card, 2 Divisional, 3 Conference, 4 Pro Bowl (skipped), 5 Super Bowl.
 const ROUNDS = [[1, 'WC', 'Wild Card'], [2, 'DIV', 'Divisional'], [3, 'CONF', 'Conference'], [5, 'SB', 'Super Bowl']];
 const PREVIEW = /[?&]pff=preview\b/.test(location.search);
+// While entries are closed (config playoffFantasy.entriesOpen = false) anyone can fill out a team, with or
+// without logging in. It stays on their own phone and the Enter button is inactive.
+const OPEN = CFG.entriesOpen === true;
+const HS = (id) => 'https://a.espncdn.com/i/headshots/nfl/players/full/' + id + '.png';
+// Player photo: ESPN headshot, then the team logo if ESPN has no photo.
+const headshot = (p, cls) => '<img class="' + (cls || 'pffhs') + '" src="' + esc(p.h || HS(p.id)) + '" data-fb="' + esc(logo(p.t)) + '" alt="" loading="lazy" onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.dataset.fb=\'\';this.classList.add(\'fb\')}else{this.removeAttribute(\'src\')}">';
 
 const P = {
   started: false, season: null, view: 'team',
@@ -284,8 +290,11 @@ function ensureDraft() {
   if (!P.draft) { const e = myEntry(); P.draft = { roster: rosterMap(e && e.roster), paid: null }; }
   return P.draft.roster;
 }
+const draftKey = () => 'ape:pff:draft:' + P.season;
+function keepDraft() { if (!P.edit && P.draft) ls.set(draftKey(), P.draft.roster); }
+function loadDraft() { const r = ls.get(draftKey()); if (r && typeof r === 'object' && Object.keys(r).length) P.draft = { roster: r, paid: null }; }
 function unsaved() {
-  if (!P.draft) return 0;
+  if (!P.draft || !OPEN) return 0;
   const e = myEntry();
   const saved = rosterMap(e && e.roster);
   let n = 0;
@@ -298,9 +307,11 @@ function usedTeams(roster, except) {
   SLOTS.forEach((s) => { const p = roster[s.id]; if (p && s.id !== except) m[p.t] = s.id; });
   return m;
 }
-const canEditMine = () => !!myUid() && !locked() && P.fieldSet && !PREVIEW;
+const canEditMine = () => OPEN && !!myUid() && !locked() && P.fieldSet && !PREVIEW;
+// Filling out a team (not entering it): anyone while entries are closed, before kickoff.
+const canFill = () => !locked() && (OPEN ? canEditMine() : true);
 function openChooser(slot) {
-  if (!P.edit && !PREVIEW && !canEditMine()) {
+  if (!P.edit && !PREVIEW && !canFill()) {
     if (!myUid()) return toast('Enter your name and phone number first.');
     if (locked()) return toast('Rosters are locked. They closed at the first Wild Card kickoff.');
     return toast('Rosters open once the playoff field is set after Week 18.');
@@ -317,11 +328,12 @@ function choose(slot, pid, team) {
   const r = ensureDraft();
   const used = usedTeams(r, slot);
   if (used[p.t]) return toast('You already have a ' + p.t + ' player (' + slotLabel(used[p.t]) + '). One player per team.');
-  r[slot] = { s: slot, id: p.id, n: p.n, p: p.p, t: p.t };
+  r[slot] = { s: slot, id: p.id, n: p.n, p: p.p, t: p.t, h: p.h || '' };
   P.chooser = null;
+  keepDraft();
   render();
 }
-function clearSlot(slot) { const r = ensureDraft(); delete r[slot]; render(); }
+function clearSlot(slot) { const r = ensureDraft(); delete r[slot]; keepDraft(); render(); }
 const slotLabel = (id) => { const s = SLOTS.find((x) => x.id === id); return s ? s.pos + ' ' + s.n : id; };
 const toList = (m) => SLOTS.map((s) => m[s.id]).filter(Boolean).map((p) => ({ s: p.s, id: p.id, n: p.n, p: p.p, t: p.t }));
 function validate(m) {
@@ -348,6 +360,7 @@ async function saveMine() {
   try {
     await a.db().collection('pff').doc(docId(myUid())).set({ uid: myUid(), season: P.season, roster: toList(r), paid: true, at: a.FV().serverTimestamp() });
     P.draft = null;
+    ls.set(draftKey(), null);
     const n = toList(r).length;
     toast('Saved! ' + n + ' of ' + SLOTS.length + ' players' + (n < SLOTS.length ? ' · fill the rest before Wild Card kickoff' : ''));
   } catch (err2) { console.warn(err2); toast('Couldn’t save. Try again.' + a.why(err2)); }
@@ -406,13 +419,16 @@ function potCard(rows) {
 }
 function rulesHtml() {
   const l = lockAt();
-  return '<div class="card pffrules"><h3>Playoff Fantasy</h3><ul>'
-    + '<li>Draft <b>2 QB, 4 RB, 4 WR, 2 TE</b>: 12 players, each from a <b>different playoff team</b>. Two of the 14 teams sit out.</li>'
-    + '<li>When a player’s team is eliminated he stops scoring. His points so far still count.</li>'
-    + '<li><b>PPR</b>: 1 per catch, 1 per 10 rush/rec yards, 1 per 25 pass yards, 6 per rush/rec TD, 4 per pass TD, −2 per INT or lost fumble.</li>'
-    + '<li>Highest total after the Super Bowl wins. <b>' + money(BUY) + '</b> buy-in, ' + PAYOUTS.map((p, i) => Math.round(p * 100) + '% to ' + (i === 0 ? '1st' : i === 1 ? '2nd' : (i + 1) + 'th')).join(', ') + '.</li>'
-    + '<li>Rosters lock at the first Wild Card kickoff' + (l ? ' (<b>' + esc(fmtKick(l)) + '</b>)' : '') + '. Other teams stay hidden until then.</li>'
-    + '</ul></div>';
+  const place = (i) => (i === 0 ? '1st' : i === 1 ? '2nd' : (i + 1) + 'th');
+  return '<div class="card pffrules"><h3>Playoff Fantasy · How it works</h3><ol>'
+    + '<li><b>Pick 12 players:</b> 2 QB, 4 RB, 4 WR and 2 TE.</li>'
+    + '<li><b>One player per playoff team.</b> There are 14 playoff teams, so 2 teams won’t be on your roster.</li>'
+    + '<li><b>When a player’s team is eliminated, he’s done.</b> He stops scoring, but the points he already scored still count.</li>'
+    + '<li><b>PPR scoring:</b> 1 point per catch, 1 per 10 rushing or receiving yards, 1 per 25 passing yards, 6 per rushing or receiving TD, 4 per passing TD, 6 per return TD, −2 per interception or lost fumble.</li>'
+    + '<li><b>Highest total after the Super Bowl wins.</b></li>'
+    + '<li><b>' + money(BUY) + ' buy-in.</b> ' + PAYOUTS.map((p, i) => Math.round(p * 100) + '% of the pot to ' + place(i)).join(', ') + '. A tie splits the prize money for the places it covers.</li>'
+    + '<li><b>Teams lock at the first Wild Card kickoff' + (l ? ' (' + esc(fmtKick(l)) + ')' : '') + '.</b> Nobody can see anyone else’s team until then.</li>'
+    + '</ol>' + (OPEN ? '' : '<p class="pffsoon"><b>Entries aren’t open yet.</b> You can fill out your team now. It stays on this phone, and you’ll be able to enter it once entries open.</p>') + '</div>';
 }
 function teamStrip(roster) {
   if (!P.teams || !P.teams.length) return '';
@@ -430,8 +446,9 @@ function slotRow(s, p, editable, showPts) {
     const pp = playerPts(p.id);
     const gone = out.has(p.t);
     const ro = P.rosters[p.t] && P.rosters[p.t].find((x) => x.id === p.id);
-    body = '<img class="pffhs" src="' + esc((ro && ro.h) || 'https://a.espncdn.com/i/headshots/nfl/players/full/' + p.id + '.png') + '" alt="" loading="lazy" onerror="this.removeAttribute(\'src\')">'
-      + '<span class="pffn"><b>' + esc(p.n) + '</b><small><img src="' + esc(logo(p.t)) + '" alt="">' + esc(p.t) + (ro && ro.inj ? ' · <em>' + esc(ro.inj) + '</em>' : '') + (gone ? ' · out' : live.has(p.t) ? ' · <i class="livedot"></i>playing' : '') + '</small></span>'
+    const notIn = P.teams && !P.teams.some((t) => t.abbr === p.t);
+    body = headshot({ id: p.id, t: p.t, h: (ro && ro.h) || p.h })
+      + '<span class="pffn"><b>' + esc(p.n) + '</b><small><img src="' + esc(logo(p.t)) + '" alt="">' + esc(p.t) + (notIn ? ' · <em>not in the playoffs, swap him</em>' : '') + (ro && ro.inj ? ' · <em>' + esc(ro.inj) + '</em>' : '') + (gone ? ' · out' : live.has(p.t) ? ' · <i class="livedot"></i>playing' : '') + '</small></span>'
       + (showPts ? '<span class="pffpts">' + fmt(pp.tot) + '</span>' : '')
       + (editable ? '<button class="linkbtn pffx" data-pff="clear" data-s="' + s.id + '" aria-label="Remove">✕</button>' : '');
     return '<div class="pffslot filled' + (gone ? ' gone' : '') + '"' + (editable ? ' data-pff="slot" data-s="' + s.id + '"' : '') + '><span class="pffpos">' + s.pos + '</span>' + body + '</div>';
@@ -454,7 +471,7 @@ function builderHtml() {
     }
     h += '</div>';
     if (!ed.uid) return h + '<div class="edfoot"><button class="btn ghost" data-pff="edclose">Close</button></div>';
-  } else if (!u) {
+  } else if (!u && OPEN) {
     const lnEl = document.getElementById('loginName'), lpEl = document.getElementById('loginPhone');
     h += '<div class="card login"><h3>Build your playoff team</h3><p class="muted">Use the same name and phone number as the weekly pick’em. Your number is never shown on the site.</p>'
       + '<div class="fields"><input id="loginName" maxlength="30" autocomplete="name" placeholder="Your name" value="' + esc(lnEl ? lnEl.value : '') + '">'
@@ -464,9 +481,10 @@ function builderHtml() {
   const lk = locked();
   const mine = myEntry();
   if (!ed && PREVIEW) h += '<div class="notice">Preview with the <b>projected</b> playoff field. Nothing you pick here is saved.</div>';
+  else if (!ed && !OPEN && !P.fieldSet && P.teams) h += '<div class="notice">These are the <b>projected</b> playoff teams. The field is final after Week 18. If one of your teams doesn’t make it, swap that player.</div>';
   else if (!ed && !P.fieldSet && P.teams) h += '<div class="notice">Rosters open once the playoff field is set after Week 18. Until then you can look around with the projected field: <a href="?pff=preview">try the preview</a>.</div>';
   if (!ed && mine && mine.removed) h += '<div class="notice">Blake removed you from Playoff Fantasy. Text him if that’s a mistake.</div>';
-  const editable = !!ed || PREVIEW || canEditMine();
+  const editable = !!ed || PREVIEW || canFill();
   const r = current();
   const filled = SLOTS.filter((s) => r[s.id]).length;
   h += teamStrip(r);
@@ -485,6 +503,10 @@ function builderHtml() {
   h += '</div>';
   if (ed) {
     h += '<div class="card savecard"><button class="btn save" data-pff="edsave">Save ' + esc(nameOf(ed.uid)) + '’s team</button><button class="btn ghost" data-pff="edclose">Close</button></div>';
+  } else if (!OPEN && !PREVIEW && !lk) {
+    // Entries closed: the Enter button is there but inactive.
+    h += '<div class="card savecard"><button class="btn save" disabled>Enter my team</button>'
+      + '<div class="savestate">Entries aren’t open yet. ' + (filled ? 'Your team is kept on this phone.' : 'Fill out your team above.') + '</div></div>';
   } else if (u && !PREVIEW && canEditMine()) {
     const paid = P.draft && P.draft.paid != null ? P.draft.paid : !!(mine && mine.paid);
     const venmo = String(CFG.venmo || (window.PICKEM_CONFIG || {}).venmo || '').replace(/^@/, '');
@@ -514,7 +536,7 @@ function chooserHtml() {
     list.forEach((p) => {
       const cur = r[c.slot] && r[c.slot].id === p.id;
       h += '<button class="pffpl' + (cur ? ' on' : '') + '" data-pff="pick" data-id="' + esc(p.id) + '" data-t="' + esc(t.abbr) + '"' + (taken ? ' disabled' : '') + '>'
-        + '<img class="pffhs" src="' + esc(p.h || '') + '" alt="" loading="lazy" onerror="this.removeAttribute(\'src\')"><span><b>' + esc(p.n) + '</b><small>#' + esc(p.j) + ' · ' + esc(p.p) + (p.inj ? ' · <em>' + esc(p.inj) + '</em>' : '') + '</small></span></button>';
+        + headshot(p) + '<span><b>' + esc(p.n) + '</b><small>#' + esc(p.j) + ' · ' + esc(p.p) + (p.inj ? ' · <em>' + esc(p.inj) + '</em>' : '') + '</small></span></button>';
     });
     h += '</div>';
   });
@@ -549,7 +571,7 @@ function boardHtml() {
           const p = r.players.find((x) => x.s === s.id);
           if (!p) { h += '<span class="pffchip pffnone"><i>' + s.pos + '</i>–</span>'; return; }
           const rounds = ROUNDS.filter(([w]) => p.by[w] != null).map(([w, ab]) => ab + ' ' + fmt(p.by[w])).join(' · ');
-          h += '<span class="pffchip' + (p.gone ? ' gone' : '') + '" title="' + esc(rounds || 'No points yet') + '"><i>' + s.pos + '</i><img src="' + esc(logo(p.t)) + '" alt=""><span class="cn">' + esc(p.n) + '</span><b>' + fmt(p.tot) + '</b></span>';
+          h += '<span class="pffchip' + (p.gone ? ' gone' : '') + '" title="' + esc(p.t + (rounds ? ' · ' + rounds : ' · no points yet')) + '"><i>' + s.pos + '</i>' + headshot(p, 'pffchs') + '<span class="cn">' + esc(p.n) + '</span><b>' + fmt(p.tot) + '</b></span>';
         });
         h += '</div></td></tr>';
       } else if (open && !see) {
@@ -584,10 +606,9 @@ function render() {
   const focus = document.activeElement && document.activeElement.id;
   const caret = focus === 'pffSearch' ? document.activeElement.selectionStart : null;
   const scroll = (() => { const l = el.querySelector('.pfflist'); return l ? l.scrollTop : 0; })();
-  let h = '<div class="subtabs"><button data-pff="view" data-v="team" class="' + (P.view === 'team' ? 'on' : '') + '">' + (P.edit ? 'Edit team' : 'My team') + '</button>'
-    + '<button data-pff="view" data-v="board" class="' + (P.view === 'board' ? 'on' : '') + '">Standings</button><button data-pff="view" data-v="rules" class="' + (P.view === 'rules' ? 'on' : '') + '">Rules</button></div>';
+  let h = (P.edit ? '' : rulesHtml()) + '<div class="subtabs"><button data-pff="view" data-v="team" class="' + (P.view === 'team' ? 'on' : '') + '">' + (P.edit ? 'Edit team' : 'My team') + '</button>'
+    + '<button data-pff="view" data-v="board" class="' + (P.view === 'board' ? 'on' : '') + '">Standings</button></div>';
   if (P.view === 'board') h += boardHtml();
-  else if (P.view === 'rules') h += rulesHtml() + potCard(standings());
   else h += builderHtml();
   h += chooserHtml();
   el.innerHTML = h;
@@ -656,13 +677,15 @@ async function start() {
   // The postseason belongs to the season it follows (January 2027 games are the 2026 season).
   P.season = Number(CFG.season) || a.S.season || (new Date().getMonth() < 6 ? new Date().getFullYear() - 1 : new Date().getFullYear());
   subscribe();
+  loadDraft();
   await loadGames();
   await loadField();
   if (PREVIEW && P.teams && P.teams.length) P.fieldSet = true;
+  P.previewField = !P.fieldSet;
   render();
   await loadStats();
   render();
-  if (P.fieldSet) loadAllRosters();
+  if (P.fieldSet || !OPEN) loadAllRosters();
   timer = setTimeout(refresh, 60 * 1000);
   // Check the field again every 10 minutes until it's set.
   if (!P.fieldSet) {

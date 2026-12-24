@@ -49,6 +49,9 @@ same commissioner.
   game is final. Before that the tab shows the projected field, and `?pff=preview` lets anyone try the
   team builder with it (nothing saves). Rosters lock at the first Wild Card kickoff; other people's teams
   stay hidden until then. A team saved after kickoff shows as "late" and doesn't count.
+- **Entries closed for now:** with `entriesOpen: false` in `config.js`, anyone can fill out a team
+  (no login) and it stays on their own phone, but the **Enter my team** button is inactive. Set it to
+  `true` to open entries; teams people already filled out carry over.
 - **Commissioner:** under **Standings**, Blake gets Mark paid, Edit team (counts any time, marked ✎),
   Remove/Restore, and **Edit someone's team → + Add a new person**. When Blake opens the tab after the
   Wild Card schedule is out, the site stores the kickoff time so the database refuses late saves.
