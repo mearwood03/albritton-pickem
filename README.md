@@ -37,8 +37,8 @@ automatically: every 30 seconds while games are on, every 5 minutes otherwise.
 A separate game for the NFL playoffs, in `playoffs.js`, using the same name + phone login and the
 same commissioner.
 
-- **Roster:** 2 QB, 4 RB, 4 WR, 2 TE — 12 players, each from a **different** playoff team, so 2 of the
-  14 playoff teams go unused. Fullbacks count as RBs.
+- **Roster:** 2 QB, 3 RB, 4 WR, 1 TE and 2 FLEX (each a RB, WR or TE) — 12 players, with **at most 2
+  from any one NFL team** (`maxPerTeam` in `config.js`). Fullbacks count as RBs.
 - **Elimination:** when a player's team loses, he stops scoring. Points he already scored still count.
 - **Scoring (PPR):** 1 per catch, 0.1 per rushing/receiving yard, 0.04 per passing yard, 6 per
   rushing/receiving TD, 4 per passing TD, −2 per interception or lost fumble, 6 per kick/punt return TD.

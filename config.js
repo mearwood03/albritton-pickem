@@ -22,11 +22,11 @@ window.PICKEM_CONFIG = {
   // Through this week, each game locked at its own kickoff. From the next week on, everything locks
   // at the week's first kickoff (Thursday night).
   perGameLockThrough: 6,
-  // Playoff Fantasy tab (playoffs.js): 2 QB, 4 RB, 4 WR, 2 TE, each from a different playoff team, PPR.
+  // Playoff Fantasy tab (playoffs.js): 2 QB, 3 RB, 4 WR, 1 TE, 2 FLEX (RB/WR/TE), max 2 players per NFL team, PPR.
   // The playoff field and the lock time (first Wild Card kickoff) come from ESPN automatically.
   // teams: ["KC", "BUF", …] overrides the field if ESPN ever gets it wrong. lockAt: "2027-01-09T16:30:00-05:00" overrides the lock.
   // entriesOpen: false = people can fill out a team (kept on their phone) but the Enter button is inactive.
-  playoffFantasy: { entriesOpen: false, buyIn: 50, payouts: [0.8, 0.2], teams: [], lockAt: "" },
+  playoffFantasy: { entriesOpen: false, maxPerTeam: 2, buyIn: 50, payouts: [0.8, 0.2], teams: [], lockAt: "" },
   // Commissioner login (can mark who paid and remove people). Must match firestore.rules.
   commissioner: "blakealbritton6@gmail.com"
 };

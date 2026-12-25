@@ -1,6 +1,6 @@
 /* Albritton's Pick Em's — Playoff Fantasy.
-   Each entry drafts 12 players (2 QB, 4 RB, 4 WR, 2 TE), each from a different playoff team, so 2 of the
-   14 playoff teams go unused. A player's points so far stay on the board, but once his team loses he
+   Each entry drafts 12 players (2 QB, 3 RB, 4 WR, 1 TE, 2 FLEX that can be a RB, WR or TE), with at most
+   2 players from any one NFL team. A player's points so far stay on the board, but once his team loses he
    scores no more. PPR scoring from ESPN box scores. Highest total after the Super Bowl wins.
    Rosters lock at the first Wild Card kickoff. Uses the same name + phone login as the weekly pick'em,
    and the same commissioner (Blake). Talks to app.js through window.APE. */
@@ -12,9 +12,13 @@ const SITE = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const STANDINGS = 'https://site.api.espn.com/apis/v2/sports/football/nfl/standings';
 const BUY = Number(CFG.buyIn) || 50;
 const PAYOUTS = Array.isArray(CFG.payouts) && CFG.payouts.length ? CFG.payouts : [0.8, 0.2];
-const LINEUP = CFG.lineup || { QB: 2, RB: 4, WR: 4, TE: 2 };
+const LINEUP = CFG.lineup || { QB: 2, RB: 3, WR: 4, TE: 1, FLEX: 2 };
+const FLEX_OK = ['RB', 'WR', 'TE'];
+const MAX_PER_TEAM = Number(CFG.maxPerTeam) || 2;
 const SLOTS = [];
-Object.keys(LINEUP).forEach((pos) => { for (let i = 1; i <= LINEUP[pos]; i++) SLOTS.push({ id: pos + i, pos, n: i }); });
+Object.keys(LINEUP).forEach((pos) => { for (let i = 1; i <= LINEUP[pos]; i++) SLOTS.push({ id: pos + i, pos, n: i, ok: pos === 'FLEX' ? FLEX_OK : [pos] }); });
+const GROUPS = Object.keys(LINEUP);
+const lineupText = () => GROUPS.map((g) => LINEUP[g] + ' ' + g).join(', ').replace(/, ([^,]*)$/, ' and $1');
 // PPR scoring. Two-point conversions aren't in ESPN's box score, so they don't count.
 const PTS = Object.assign({ passYd: 0.04, passTd: 4, int: -2, rushYd: 0.1, rushTd: 6, rec: 1, recYd: 0.1, recTd: 6, fumLost: -2, retTd: 6 }, CFG.scoring || {});
 // ESPN postseason weeks: 1 Wild Card, 2 Divisional, 3 Conference, 4 Pro Bowl (skipped), 5 Super Bowl.
@@ -302,11 +306,13 @@ function unsaved() {
   if (P.draft.paid != null && P.draft.paid !== !!(e && e.paid)) n++;
   return n;
 }
+// Team -> the slots that already use one of its players (except one slot, e.g. the one being changed).
 function usedTeams(roster, except) {
   const m = {};
-  SLOTS.forEach((s) => { const p = roster[s.id]; if (p && s.id !== except) m[p.t] = s.id; });
+  SLOTS.forEach((s) => { const p = roster[s.id]; if (p && s.id !== except) (m[p.t] = m[p.t] || []).push(s.id); });
   return m;
 }
+const teamFull = (used, abbr) => (used[abbr] || []).length >= MAX_PER_TEAM;
 const canEditMine = () => OPEN && !!myUid() && !locked() && P.fieldSet && !PREVIEW;
 // Filling out a team (not entering it): anyone while entries are closed, before kickoff.
 const canFill = () => !locked() && (OPEN ? canEditMine() : true);
@@ -327,7 +333,8 @@ function choose(slot, pid, team) {
   if (!p) return;
   const r = ensureDraft();
   const used = usedTeams(r, slot);
-  if (used[p.t]) return toast('You already have a ' + p.t + ' player (' + slotLabel(used[p.t]) + '). One player per team.');
+  if (teamFull(used, p.t)) return toast('You already have ' + MAX_PER_TEAM + ' ' + p.t + ' players (' + used[p.t].map(slotLabel).join(', ') + '). Max ' + MAX_PER_TEAM + ' per team.');
+  if (SLOTS.some((x) => x.id !== slot && r[x.id] && r[x.id].id === p.id)) return toast(p.n + ' is already on your team.');
   r[slot] = { s: slot, id: p.id, n: p.n, p: p.p, t: p.t, h: p.h || '' };
   P.chooser = null;
   keepDraft();
@@ -340,9 +347,10 @@ function validate(m) {
   const seen = {};
   for (const s of SLOTS) {
     const p = m[s.id]; if (!p) continue;
-    if (p.p !== s.pos) return slotLabel(s.id) + ' has to be a ' + s.pos + '.';
-    if (seen[p.t]) return 'Two players from ' + p.t + ' (' + slotLabel(seen[p.t]) + ' and ' + slotLabel(s.id) + '). One per team.';
-    seen[p.t] = s.id;
+    if (!s.ok.includes(p.p)) return slotLabel(s.id) + ' has to be a ' + s.ok.join(', ') + '.';
+    if (SLOTS.some((x) => x !== s && m[x.id] && m[x.id].id === p.id)) return p.n + ' is on your team twice.';
+    seen[p.t] = (seen[p.t] || 0) + 1;
+    if (seen[p.t] > MAX_PER_TEAM) return 'More than ' + MAX_PER_TEAM + ' players from ' + p.t + '. Max ' + MAX_PER_TEAM + ' per team.';
     if (P.teams && !P.teams.some((t) => t.abbr === p.t)) return p.n + '’s team isn’t in the playoffs.';
   }
   return '';
@@ -421,8 +429,8 @@ function rulesHtml() {
   const l = lockAt();
   const place = (i) => (i === 0 ? '1st' : i === 1 ? '2nd' : (i + 1) + 'th');
   return '<div class="card pffrules"><h3>Playoff Fantasy · How it works</h3><ol>'
-    + '<li><b>Pick 12 players:</b> 2 QB, 4 RB, 4 WR and 2 TE.</li>'
-    + '<li><b>One player per playoff team.</b> There are 14 playoff teams, so 2 teams won’t be on your roster.</li>'
+    + '<li><b>Pick ' + SLOTS.length + ' players:</b> ' + lineupText() + '. A FLEX can be a RB, WR or TE.</li>'
+    + '<li><b>No more than ' + MAX_PER_TEAM + ' players from any one playoff team.</b></li>'
     + '<li><b>When a player’s team is eliminated, he’s done.</b> He stops scoring, but the points he already scored still count.</li>'
     + '<li><b>PPR scoring:</b> 1 point per catch, 1 per 10 rushing or receiving yards, 1 per 25 passing yards, 6 per rushing or receiving TD, 4 per passing TD, 6 per return TD, −2 per interception or lost fumble.</li>'
     + '<li><b>Highest total after the Super Bowl wins.</b></li>'
@@ -435,9 +443,9 @@ function teamStrip(roster) {
   const used = usedTeams(roster);
   const out = eliminated();
   const n = Object.keys(used).length;
-  return '<div class="pffstrip"><div class="muted">' + n + ' of ' + P.teams.length + ' teams used' + (P.fieldSet ? '' : ' · projected field') + '</div><div class="pffteams">'
-    + P.teams.map((t) => '<span class="pfft' + (used[t.abbr] ? ' used' : '') + (out.has(t.abbr) ? ' gone' : '') + '" title="' + esc(t.full) + (used[t.abbr] ? ' · ' + slotLabel(used[t.abbr]) : '') + '"><img src="' + esc(t.logo) + '" alt="" loading="lazy"><b>' + esc(t.abbr) + '</b>'
-      + (used[t.abbr] ? '<small>' + esc(slotLabel(used[t.abbr])) + '</small>' : t.seed && t.seed < 99 ? '<small>' + esc(t.conf) + ' #' + t.seed + '</small>' : '') + '</span>').join('') + '</div></div>';
+  return '<div class="pffstrip"><div class="muted">' + n + ' of ' + P.teams.length + ' teams used · max ' + MAX_PER_TEAM + ' per team' + (P.fieldSet ? '' : ' · projected field') + '</div><div class="pffteams">'
+    + P.teams.map((t) => { const u = used[t.abbr] || []; return '<span class="pfft' + (u.length ? ' used' : '') + (u.length >= MAX_PER_TEAM ? ' full' : '') + (out.has(t.abbr) ? ' gone' : '') + '" title="' + esc(t.full) + (u.length ? ' · ' + u.map(slotLabel).join(', ') : '') + '"><img src="' + esc(t.logo) + '" alt="" loading="lazy"><b>' + esc(t.abbr) + '</b>'
+      + (u.length ? '<small>' + u.length + ' of ' + MAX_PER_TEAM + '</small>' : t.seed && t.seed < 99 ? '<small>' + esc(t.conf) + ' #' + t.seed + '</small>' : '') + '</span>'; }).join('') + '</div></div>';
 }
 function slotRow(s, p, editable, showPts) {
   const out = eliminated(), live = liveTeams();
@@ -453,7 +461,7 @@ function slotRow(s, p, editable, showPts) {
       + (editable ? '<button class="linkbtn pffx" data-pff="clear" data-s="' + s.id + '" aria-label="Remove">✕</button>' : '');
     return '<div class="pffslot filled' + (gone ? ' gone' : '') + '"' + (editable ? ' data-pff="slot" data-s="' + s.id + '"' : '') + '><span class="pffpos">' + s.pos + '</span>' + body + '</div>';
   }
-  body = '<span class="pffn pffempty">' + (editable ? 'Choose a ' + s.pos : 'Empty') + '</span>' + (editable ? '<span class="pffadd">+</span>' : '');
+  body = '<span class="pffn pffempty">' + (editable ? 'Choose a ' + (s.pos === 'FLEX' ? 'RB, WR or TE' : s.pos) : 'Empty') + '</span>' + (editable ? '<span class="pffadd">+</span>' : '');
   return '<div class="pffslot' + (editable ? ' open' : '') + '"' + (editable ? ' data-pff="slot" data-s="' + s.id + '"' : '') + '><span class="pffpos">' + s.pos + '</span>' + body + '</div>';
 }
 function builderHtml() {
@@ -491,7 +499,7 @@ function builderHtml() {
   h += '<div class="card pffteam"><div class="pffhead"><b>' + (ed ? esc(nameOf(ed.uid)) + '’s team' : 'My team') + '</b><span class="muted">' + filled + ' of ' + SLOTS.length + ' players'
     + (lk && !ed ? ' · locked' : '') + '</span></div><div class="bar"><i style="width:' + Math.round(filled / SLOTS.length * 100) + '%"></i></div>';
   if (mine && !ed && mine.late && lk) h += '<div class="locknote">This team was saved after Wild Card kickoff, so it doesn’t count.</div>';
-  ['QB', 'RB', 'WR', 'TE'].forEach((pos) => {
+  GROUPS.forEach((pos) => {
     const ss = SLOTS.filter((s) => s.pos === pos);
     if (!ss.length) return;
     h += '<div class="pffgrp"><div class="pffgl">' + pos + (ss.length > 1 ? ' × ' + ss.length : '') + '</div>' + ss.map((s) => slotRow(s, r[s.id], editable, lk || !!ed)).join('') + '</div>';
@@ -524,19 +532,21 @@ function chooserHtml() {
   const r = current();
   const used = usedTeams(r, c.slot);
   const q = c.q.trim().toLowerCase();
-  let h = '<div class="modal pffmodal" data-pff="close-bg"><div class="modal-card pffchoose"><div class="pffch"><h2>Choose a ' + s.pos + '</h2><button class="linkbtn" data-pff="close">Close</button></div>'
+  let h = '<div class="modal pffmodal" data-pff="close-bg"><div class="modal-card pffchoose"><div class="pffch"><h2>Choose a ' + (s.pos === 'FLEX' ? 'FLEX <small>RB, WR or TE</small>' : s.pos) + '</h2><button class="linkbtn" data-pff="close">Close</button></div>'
     + '<input id="pffSearch" placeholder="Search players or teams" autocomplete="off" value="' + esc(c.q) + '"><div class="pfflist">';
   if (P.rosterLoading && !Object.keys(P.rosters).length) h += '<div class="empty">Loading playoff rosters…</div>';
   (P.teams || []).forEach((t) => {
-    const list = (P.rosters[t.abbr] || []).filter((p) => p.p === s.pos && (!q || p.n.toLowerCase().includes(q) || t.abbr.toLowerCase() === q || t.full.toLowerCase().includes(q)));
+    const list = (P.rosters[t.abbr] || []).filter((p) => s.ok.includes(p.p) && (!q || p.n.toLowerCase().includes(q) || t.abbr.toLowerCase() === q || t.full.toLowerCase().includes(q)));
     if (!list.length && (q || P.rosters[t.abbr] !== null)) return;
-    const taken = used[t.abbr];
-    h += '<div class="pffct' + (taken ? ' taken' : '') + '"><div class="pffcth"><img src="' + esc(t.logo) + '" alt=""><b>' + esc(t.full) + '</b>' + (taken ? '<small>Used for ' + esc(slotLabel(taken)) + '</small>' : '') + '</div>';
+    const taken = teamFull(used, t.abbr);
+    const u = used[t.abbr] || [];
+    h += '<div class="pffct' + (taken ? ' taken' : '') + '"><div class="pffcth"><img src="' + esc(t.logo) + '" alt=""><b>' + esc(t.full) + '</b>' + (taken ? '<small>Max ' + MAX_PER_TEAM + ' used: ' + esc(u.map(slotLabel).join(', ')) + '</small>' : u.length ? '<small class="ok">1 of ' + MAX_PER_TEAM + ' used</small>' : '') + '</div>';
     if (P.rosters[t.abbr] === null) h += '<div class="muted pffpl">Couldn’t load this team’s roster.</div>';
     list.forEach((p) => {
       const cur = r[c.slot] && r[c.slot].id === p.id;
-      h += '<button class="pffpl' + (cur ? ' on' : '') + '" data-pff="pick" data-id="' + esc(p.id) + '" data-t="' + esc(t.abbr) + '"' + (taken ? ' disabled' : '') + '>'
-        + headshot(p) + '<span><b>' + esc(p.n) + '</b><small>#' + esc(p.j) + ' · ' + esc(p.p) + (p.inj ? ' · <em>' + esc(p.inj) + '</em>' : '') + '</small></span></button>';
+      const dup = SLOTS.find((x) => x.id !== c.slot && r[x.id] && r[x.id].id === p.id);
+      h += '<button class="pffpl' + (cur ? ' on' : '') + '" data-pff="pick" data-id="' + esc(p.id) + '" data-t="' + esc(t.abbr) + '"' + (taken || dup ? ' disabled' : '') + '>'
+        + headshot(p) + '<span><b>' + esc(p.n) + '</b><small>#' + esc(p.j) + ' · ' + esc(p.p) + (dup ? ' · already your ' + esc(slotLabel(dup.id)) : '') + (p.inj ? ' · <em>' + esc(p.inj) + '</em>' : '') + '</small></span></button>';
     });
     h += '</div>';
   });
@@ -569,9 +579,9 @@ function boardHtml() {
         h += '<tr class="pffdetail"><td colspan="' + (5 + (isAdmin() ? 1 : 0)) + '"><div class="pffchips">';
         SLOTS.forEach((s) => {
           const p = r.players.find((x) => x.s === s.id);
-          if (!p) { h += '<span class="pffchip pffnone"><i>' + s.pos + '</i>–</span>'; return; }
+          if (!p) { h += '<span class="pffchip pffnone"><i>' + (s.pos === 'FLEX' ? 'FLX' : s.pos) + '</i>–</span>'; return; }
           const rounds = ROUNDS.filter(([w]) => p.by[w] != null).map(([w, ab]) => ab + ' ' + fmt(p.by[w])).join(' · ');
-          h += '<span class="pffchip' + (p.gone ? ' gone' : '') + '" title="' + esc(p.t + (rounds ? ' · ' + rounds : ' · no points yet')) + '"><i>' + s.pos + '</i>' + headshot(p, 'pffchs') + '<span class="cn">' + esc(p.n) + '</span><b>' + fmt(p.tot) + '</b></span>';
+          h += '<span class="pffchip' + (p.gone ? ' gone' : '') + '" title="' + esc(p.t + (rounds ? ' · ' + rounds : ' · no points yet')) + '"><i>' + (s.pos === 'FLEX' ? 'FLX' : s.pos) + '</i>' + headshot(p, 'pffchs') + '<span class="cn">' + esc(p.n) + '</span><b>' + fmt(p.tot) + '</b></span>';
         });
         h += '</div></td></tr>';
       } else if (open && !see) {
