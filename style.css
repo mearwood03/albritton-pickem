@@ -388,7 +388,7 @@ body.xmas-on .top { box-shadow: 0 6px 24px -10px rgba(255, 45, 45, .35); }
 .pffslot.open:hover, .pffslot.filled[data-pff]:hover { border-color: rgba(251, 79, 20, .6); }
 .pffslot.gone { opacity: .5; }
 .pffslot.gone .pffn b { text-decoration: line-through; }
-.pffpos { flex: none; width: 34px; height: 24px; display: grid; place-items: center; border-radius: 6px; background: var(--navy); font-size: 11px; font-weight: 800; color: #ffb08f; }
+.pffpos { flex: none; width: 40px; height: 24px; display: grid; place-items: center; border-radius: 6px; background: var(--navy); font-size: 11px; font-weight: 800; color: #ffb08f; }
 .pffhs { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: rgba(255,255,255,.08); flex: none; }
 .pffn { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .pffn b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -433,7 +433,7 @@ body.pff-modal { overflow: hidden; }
 .pffdetail td { text-align: left; white-space: normal; background: rgba(0,0,0,.18); }
 .pffchips { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; width: 0; min-width: 100%; }
 .pffchip { display: flex; align-items: center; gap: 5px; background: var(--navy-3); border-radius: 8px; padding: 4px 7px; font-size: 12px; min-width: 0; }
-.pffchip i { font-style: normal; font-size: 9px; font-weight: 800; color: #ffb08f; width: 18px; flex: none; }
+.pffchip i { font-style: normal; font-size: 9px; font-weight: 800; color: #ffb08f; width: 20px; flex: none; }
 .pffchip img { width: 16px; height: 16px; object-fit: contain; flex: none; }
 .pffchip .cn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pffchip b { font-size: 13px; }
@@ -462,3 +462,6 @@ body.pff-modal { overflow: hidden; }
 .pffchs { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; background: rgba(255,255,255,.1); flex: none; }
 .pffchs.fb { object-fit: contain; padding: 2px; background: #fff; }
 .savecard .btn.save:disabled { background: #5b6b80; opacity: 1; }
+.pfft.full { background: rgba(251, 79, 20, .32); }
+.pffcth small.ok { color: var(--muted); }
+.pffch h2 small { font-size: 13px; color: var(--muted); text-transform: none; font-weight: 600; }
