@@ -355,7 +355,9 @@ function norm(e) {
     home, away,
     odds: o ? {
       details: o.details || '', ou: o.overUnder,
-      hml: o.homeTeamOdds && o.homeTeamOdds.moneyLine, aml: o.awayTeamOdds && o.awayTeamOdds.moneyLine,
+      // moneyline: older feeds put it on homeTeamOdds/awayTeamOdds, current ones under moneyline.home/away
+      hml: (o.homeTeamOdds && o.homeTeamOdds.moneyLine) || (o.moneyline && o.moneyline.home && ((o.moneyline.home.close || {}).odds || (o.moneyline.home.open || {}).odds)),
+      aml: (o.awayTeamOdds && o.awayTeamOdds.moneyLine) || (o.moneyline && o.moneyline.away && ((o.moneyline.away.close || {}).odds || (o.moneyline.away.open || {}).odds)),
       provider: (o.provider && o.provider.name) || '',
     } : null,
     prob: prob && prob.homeWinPercentage != null ? { home: prob.homeWinPercentage, away: prob.awayWinPercentage } : null,
@@ -695,6 +697,25 @@ document.addEventListener('keydown', (e) => {
   else if (e.target.id === 'tbInput' || e.target.id === 'nameBox') e.target.blur();
 });
 
+// Small odds next to a team: spread and moneyline before kickoff, live win chance during the game.
+const ml = (n) => (n == null || n === '' || isNaN(Number(n)) ? '' : (Number(n) > 0 ? '+' : '') + Number(n));
+function teamOdds(g, side) {
+  const t = g[side];
+  if (g.final || g.void) return '';
+  if (isLive(g)) {
+    if (!g.prob) return '';
+    const p = Math.round((side === 'home' ? g.prob.home : g.prob.away) * 100);
+    return p >= 0 && p <= 100 ? p + '% to win' : '';
+  }
+  const o = g.odds; if (!o) return '';
+  const bits = [];
+  const m = String(o.details || '').match(/^([A-Z]{2,4})\s+([-+]?\d+(\.\d+)?)$/);
+  if (m) { const fav = m[1] === t.abbr, n = Math.abs(Number(m[2])); bits.push(n === 0 ? 'PK' : (fav ? '−' : '+') + n); }
+  else if (/^(EVEN|PK|PICK)/i.test(o.details || '')) bits.push('PK');
+  const line = ml(side === 'home' ? o.hml : o.aml);
+  if (line) bits.push(line.replace('-', '−'));
+  return bits.join(' · ');
+}
 function teamBtn(g, side, mine, open) {
   const t = g[side];
   const win = winnerOf(g);
@@ -707,7 +728,7 @@ function teamBtn(g, side, mine, open) {
   const dis = !open ? ' disabled' : '';
   return '<button class="' + cls.join(' ') + '" data-act="pick" data-g="' + esc(g.id) + '" data-t="' + esc(t.abbr) + '"' + dis + ' aria-pressed="' + picked + '">'
     + (t.logo ? '<img src="' + esc(t.logo) + '" alt="" loading="lazy">' : '')
-    + '<span class="tx"><span class="abbr">' + esc(t.full || t.name || t.abbr) + '</span>'
+    + '<span class="tx"><span class="abbr">' + esc(t.full || t.name || t.abbr) + (teamOdds(g, side) ? '<small class="todds">' + esc(teamOdds(g, side)) + '</small>' : '') + '</span>'
     + '<span class="nm">' + esc(t.record || '') + '</span></span>'
     + (picked ? '<span class="chk">' + (cls.includes('right') ? '✓ Right' : cls.includes('wrong') ? '✗ Wrong' : unsaved ? 'Not saved yet' : 'Your pick') + '</span>' : '')
     + (showScore ? '<span class="score">' + t.score + '</span>' : '') + '</button>';

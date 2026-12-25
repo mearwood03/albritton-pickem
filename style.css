@@ -465,3 +465,8 @@ body.pff-modal { overflow: hidden; }
 .pfft.full { background: rgba(251, 79, 20, .32); }
 .pffcth small.ok { color: var(--muted); }
 .pffch h2 small { font-size: 13px; color: var(--muted); text-transform: none; font-weight: 600; }
+
+/* small live odds next to each team name */
+.team .abbr .todds { font-family: var(--font); font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--muted); margin-left: 7px; white-space: nowrap; }
+.team.picked .abbr .todds { color: rgba(255, 255, 255, .85); }
+.team .abbr:has(.todds) { white-space: normal; overflow: visible; }
