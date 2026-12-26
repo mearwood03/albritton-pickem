@@ -537,6 +537,69 @@ function scoreWeek(w) {
   });
   return { rows, winners, done, tbg, tbTotal, games };
 }
+// Live odds for each player to win the week. Simulates the rest of the week many times: each game
+// left uses ESPN's live win chance once it's on, the moneyline (vig taken out) before kickoff, or a
+// coin flip with no line. The MNF total for the tiebreaker is drawn around the over/under (or the
+// final total once it's known). A tie that survives the tiebreaker splits the win.
+function gameProb(g) { // chance the home team wins
+  if (isLive(g) && g.prob && g.prob.home != null) return Math.min(1, Math.max(0, g.prob.home));
+  const o = g.odds;
+  const imp = (n) => { n = Number(n); return !n || isNaN(n) ? null : n < 0 ? -n / (-n + 100) : 100 / (n + 100); };
+  if (o) {
+    const h = imp(o.hml), a = imp(o.aml);
+    if (h != null && a != null) return h / (h + a);
+    const m = String(o.details || '').match(/^([A-Z]{2,4})\s+([-+]?\d+(\.\d+)?)$/);
+    if (m) { const n = Math.abs(Number(m[2])); const pf = 1 / (1 + Math.exp(-n / 6.2)); return m[1] === g.home.abbr ? pf : 1 - pf; }
+  }
+  return 0.5;
+}
+function winOdds(sc) {
+  const out = {};
+  const rows = sc.rows.filter((r) => !r.out);
+  sc.rows.forEach((r) => { out[r.uid] = 0; });
+  if (!rows.length) return out;
+  const games = (sc.games || []).filter((g) => !g.final && !g.void);
+  const tbg = sc.tbg;
+  const cur = tbg ? total(tbg) : null;
+  const ou = tbg && tbg.odds && Number(tbg.odds.ou) > 0 ? Number(tbg.odds.ou) : 44;
+  let seed = 20261226;
+  const rnd = () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd() || 1e-9)) * Math.cos(2 * Math.PI * rnd());
+  const probs = games.map((g) => [g, gameProb(g)]);
+  const N = 4000;
+  for (let i = 0; i < N; i++) {
+    const res = {};
+    probs.forEach(([g, p]) => { res[g.id] = rnd() < p ? g.home.abbr : g.away.abbr; });
+    let tot = null;
+    if (tbg) {
+      if (tbg.final) tot = cur;
+      else {
+        const mean = isLive(tbg) && cur != null ? Math.max(cur + 3, ou) : ou;
+        tot = Math.max(cur || 0, Math.round(mean + gauss() * (isLive(tbg) ? 9 : 13)));
+      }
+    }
+    let best = -1, top = [];
+    rows.forEach((r) => {
+      let w = r.w;
+      Object.keys(r.rem).forEach((gid) => { if (res[gid] === r.rem[gid]) w++; });
+      const d = tot == null || r.tb == null ? Infinity : Math.abs(tot - r.tb);
+      if (w > best) { best = w; top = [[r, d]]; } else if (w === best) top.push([r, d]);
+    });
+    const md = Math.min(...top.map((x) => x[1]));
+    const win = top.filter((x) => x[1] === md);
+    win.forEach(([r]) => { out[r.uid] += 1 / win.length; });
+  }
+  Object.keys(out).forEach((u) => { out[u] /= N; });
+  return out;
+}
+// 0.32 -> "32%" and "+213" (American odds).
+function oddsText(p) {
+  if (p >= 0.995) return { pct: '>99%', ml: 'lock' };
+  if (p <= 0) return { pct: '0%', ml: '' };
+  if (p < 0.005) return { pct: '<1%', ml: '' };
+  const ml = p >= 0.5 ? '−' + Math.round(p / (1 - p) * 100) : '+' + Math.round((1 - p) / p * 100);
+  return { pct: Math.round(p * 100) + '%', ml };
+}
 // Weeks played before the site (history.js), as week results keyed like site rows:
 // the player's uid when their spreadsheet name matches a site name, otherwise "h:<name>".
 const HIST = window.PICKEM_HISTORY || { weeks: {}, aliases: {} };
@@ -697,25 +760,6 @@ document.addEventListener('keydown', (e) => {
   else if (e.target.id === 'tbInput' || e.target.id === 'nameBox') e.target.blur();
 });
 
-// Small odds next to a team: spread and moneyline before kickoff, live win chance during the game.
-const ml = (n) => (n == null || n === '' || isNaN(Number(n)) ? '' : (Number(n) > 0 ? '+' : '') + Number(n));
-function teamOdds(g, side) {
-  const t = g[side];
-  if (g.final || g.void) return '';
-  if (isLive(g)) {
-    if (!g.prob) return '';
-    const p = Math.round((side === 'home' ? g.prob.home : g.prob.away) * 100);
-    return p >= 0 && p <= 100 ? p + '% to win' : '';
-  }
-  const o = g.odds; if (!o) return '';
-  const bits = [];
-  const m = String(o.details || '').match(/^([A-Z]{2,4})\s+([-+]?\d+(\.\d+)?)$/);
-  if (m) { const fav = m[1] === t.abbr, n = Math.abs(Number(m[2])); bits.push(n === 0 ? 'PK' : (fav ? '−' : '+') + n); }
-  else if (/^(EVEN|PK|PICK)/i.test(o.details || '')) bits.push('PK');
-  const line = ml(side === 'home' ? o.hml : o.aml);
-  if (line) bits.push(line.replace('-', '−'));
-  return bits.join(' · ');
-}
 function teamBtn(g, side, mine, open) {
   const t = g[side];
   const win = winnerOf(g);
@@ -728,7 +772,7 @@ function teamBtn(g, side, mine, open) {
   const dis = !open ? ' disabled' : '';
   return '<button class="' + cls.join(' ') + '" data-act="pick" data-g="' + esc(g.id) + '" data-t="' + esc(t.abbr) + '"' + dis + ' aria-pressed="' + picked + '">'
     + (t.logo ? '<img src="' + esc(t.logo) + '" alt="" loading="lazy">' : '')
-    + '<span class="tx"><span class="abbr">' + esc(t.full || t.name || t.abbr) + (teamOdds(g, side) ? '<small class="todds">' + esc(teamOdds(g, side)) + '</small>' : '') + '</span>'
+    + '<span class="tx"><span class="abbr">' + esc(t.full || t.name || t.abbr) + '</span>'
     + '<span class="nm">' + esc(t.record || '') + '</span></span>'
     + (picked ? '<span class="chk">' + (cls.includes('right') ? '✓ Right' : cls.includes('wrong') ? '✗ Wrong' : unsaved ? 'Not saved yet' : 'Your pick') + '</span>' : '')
     + (showScore ? '<span class="score">' + t.score + '</span>' : '') + '</button>';
@@ -790,6 +834,7 @@ function renderPicks(games) {
     h += '<div class="card summary"><div class="progress"><b>' + made + ' of ' + games.length + ' picked</b>'
       + '<div class="muted" style="font-size:12px">' + (locked ? 'Week ' + S.week + ' is locked — picks closed at Thursday kickoff. Everyone’s picks are on the Leaderboard.' : 'Pick every game, then the MNF tiebreaker, then tap Save at the bottom · <b>all picks lock at Thursday kickoff (' + esc(fmtKick(lockAt)) + ')</b>') + '</div>'
       + '<div class="bar"><i style="width:' + Math.round((made / games.length) * 100) + '%"></i></div>'
+      + (locked && fbOn && sheet && !scoreWeek(S.week).done ? (() => { const sc = scoreWeek(S.week); if (!sc.rows.some((r) => r.uid === S.user.uid)) return ''; const o = oddsText(winOdds(sc)[S.user.uid] || 0); return '<div class="myodds">Your live chance to win Week ' + S.week + ': <b>' + o.pct + '</b>' + (o.ml ? ' (' + o.ml + ')' : '') + '</div>'; })() : '')
       + '<div class="topdirty" id="topDirty"' + (changeCount(S.week) ? '' : ' hidden') + '>You have unsaved changes — tap <b>Save my picks</b> at the bottom.</div></div></div>';
   }
   h += '<div class="games">';
@@ -842,7 +887,9 @@ function adminCell(r) {
 function weekSheetHtml(games, sc) {
   const tbg = sc.tbg;
   const locked = weekLocked(games);
-  let h = '<div class="tablewrap"><table class="sheet"><thead><tr><th class="rank">#</th><th class="name">Player</th><th class="tot">W</th><th class="tot">L</th><th class="tot">Paid</th>';
+  // Each player's live odds to win the week: shown once picks lock (so they don't give picks away) until the week is final.
+  const odds = locked && !sc.done ? winOdds(sc) : null;
+  let h = '<div class="tablewrap"><table class="sheet"><thead><tr><th class="rank">#</th><th class="name">Player</th><th class="tot">W</th><th class="tot">L</th>' + (odds ? '<th class="tot odds" title="Live chance to win the week">Win %</th>' : '') + '<th class="tot">Paid</th>';
   // Column headers double as the scoreboard: each team's score, winner in bold, filled in as games finish.
   games.forEach((g) => {
     const win = winnerOf(g);
@@ -859,7 +906,9 @@ function weekSheetHtml(games, sc) {
     const me = isMe(r.uid);
     const won = sc.winners.includes(r.uid);
     h += '<tr class="' + (me ? 'mine' : '') + (won ? ' won' : '') + (r.out ? ' out' : '') + '"' + (r.out ? ' title="Can’t win this week"' : '') + '><td class="rank">' + (won ? '🏆' : r.rank) + '</td><td class="name">' + esc(nameOf(r.uid)) + '</td>'
-      + '<td class="tot w">' + r.w + '</td><td class="tot l">' + r.l + '</td>' + paidCell(S.week, r);
+      + '<td class="tot w">' + r.w + '</td><td class="tot l">' + r.l + '</td>'
+      + (odds ? (() => { const o = oddsText(odds[r.uid] || 0); return '<td class="tot odds' + (r.out ? ' zero' : '') + '"><b>' + o.pct + '</b>' + (o.ml ? '<small>' + o.ml + '</small>' : '') + '</td>'; })() : '')
+      + paidCell(S.week, r);
     games.forEach((g) => {
       const p = d && d.picks[g.id];
       if (!p) { h += '<td class="c none">–</td>'; return; }
@@ -1013,7 +1062,7 @@ function renderBoard(games) {
     if (sc.winners.length) h += '<div class="notice" style="margin-bottom:10px">🏆 Week ' + S.week + ' winner' + (sc.winners.length > 1 ? 's' : '') + ': <b>' + sc.winners.map((u) => esc(nameOf(u))).join(', ') + '</b></div>';
     if (!sc.rows.length) h += '<div class="empty">No picks in yet for this week.</div>';
     else h += weekSheetHtml(games, sc)
-      + '<div class="legend"><span><i class="right"></i>Right</span><span><i class="wrong"></i>Wrong</span><span><i class="up"></i>Winning now</span><span><i class="down"></i>Losing now</span><span><i class="out"></i>Can’t win this week</span><span>🔒 hidden until Thursday kickoff</span><span>Paid: ✓ confirmed by Blake · “said” = checked the box</span></div>';
+      + '<div class="legend"><span><i class="right"></i>Right</span><span><i class="wrong"></i>Wrong</span><span><i class="up"></i>Winning now</span><span><i class="down"></i>Losing now</span><span><i class="out"></i>Can’t win this week</span>' + (weekLocked(games) && !sc.done ? '<span>Win % = live chance to win the week, from the betting lines and live win chances</span>' : '') + '<span>🔒 hidden until Thursday kickoff</span><span>Paid: ✓ confirmed by Blake · “said” = checked the box</span></div>';
     h += removedHtml() + '</div>';
   } else {
     h += '<div class="card"><h3>' + S.season + ' Season</h3>' + seasonSheetHtml() + '</div>';
