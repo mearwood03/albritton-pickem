@@ -466,10 +466,3 @@ body.pff-modal { overflow: hidden; }
 .pffcth small.ok { color: var(--muted); }
 .pffch h2 small { font-size: 13px; color: var(--muted); text-transform: none; font-weight: 600; }
 
-/* each player's live odds to win the week (Leaderboard) */
-.sheet td.odds { line-height: 1.05; min-width: 52px; }
-.sheet td.odds b { display: block; font-size: 15px; color: #ffd54a; }
-.sheet td.odds small { display: block; font-size: 10px; font-weight: 600; color: var(--muted); }
-.sheet td.odds.zero b { color: var(--muted); }
-.myodds { font-size: 13px; margin-top: 6px; color: var(--muted); }
-.myodds b { color: #ffd54a; font-size: 15px; }
